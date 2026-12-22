@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Persuratan</title><link rel="stylesheet" href="gaya.css?v=9"><script src="tema.js"></script>
+<title>Persuratan</title><link rel="stylesheet" href="gaya.css?v=10"><script src="tema.js"></script>
 </head>
 <body>
 <header><h1>Persuratan</h1><span class="kanan"><button type="button" id="buka_setel" class="ikon-saja" data-ikon="setel" title="Pengaturan" aria-label="Pengaturan"></button></span></header>
@@ -24,6 +24,7 @@
     </a>
   </div>
 </main>
+<a id="masukan" class="tombol polos" data-ikon="pesan" target="_blank" rel="noopener noreferrer" hidden>Laporan / masukan</a>
 <div id="pojok">
   <div class="pembaruan" id="pembaruan" role="status" hidden>
     <div><strong id="p_judul"></strong><span id="p_teks"></span></div>
@@ -35,8 +36,6 @@
   <div class="setel-kepala"><h2>Pengaturan</h2><button type="button" id="s_tutup" class="ikon-saja" data-ikon="x" aria-label="Tutup"></button></div>
   <div class="setel-panel">
     <div class="butir"><div><strong>Versi aplikasi</strong><span class="redup" id="versi"></span></div></div>
-    <div class="butir" id="b_masukan"><div><strong>Laporan atau masukan</strong><span class="redup">Dibuka di browser lewat Google Form.</span></div>
-      <a id="masukan" class="tombol polos" data-ikon="pesan" target="_blank" rel="noopener noreferrer">Kirim</a></div>
     <div class="butir"><div><strong>Template Pembetulan</strong><span class="redup" id="st_template"></span></div>
       <label class="tombol polos" data-ikon="unggah">Impor<input id="impor" type="file" accept=".docx" class="sembunyi"></label></div>
     <div class="butir"><div><strong>Tutup aplikasi</strong><span class="redup">Mematikan Persuratan di komputer ini.</span></div>
@@ -44,6 +43,6 @@
     <p id="status" role="status"></p>
   </div>
 </dialog>
-<script src="beranda.js?v=9"></script>
+<script src="beranda.js?v=10"></script>
 </body>
 </html>

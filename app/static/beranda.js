@@ -9,7 +9,7 @@ async function json(url, opsi) {
 async function muat() {
   const i = await json("/api/online/info");
   $("#versi").textContent = $("#versi_pojok").textContent = `Versi ${i.versi}`;
-  $("#b_masukan").hidden = !i.form;
+  $("#masukan").hidden = !i.form;
   if (i.form) $("#masukan").href = i.form;
   $("#cek").hidden = !i.repo;
   if (i.repo) otomatis();

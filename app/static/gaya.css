@@ -168,6 +168,7 @@ ul.daftar li div,.butir div{display:flex;flex-direction:column;min-width:0;font-
 .pembaruan{width:min(340px,calc(100vw - 32px));display:grid;gap:12px;padding:14px 16px;border:1px solid var(--utama);border-radius:12px;background:var(--muka);box-shadow:0 12px 32px #0003}
 .pembaruan div:first-child{display:grid;gap:2px}
 .pembaruan span{white-space:pre-line;color:var(--redup);font-size:13px}
+#masukan{position:fixed;left:16px;bottom:16px;z-index:9;height:36px;font-size:13px}
 #bar_versi{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--redup)}
 
 /* lapisan */
