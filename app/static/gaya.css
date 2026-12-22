@@ -126,5 +126,36 @@ button.lipat:disabled{opacity:1;cursor:default}
 .putusan button.p-biru{background:#e8f1fd;border-color:#9ec2f2;color:#1456a8}
 .putusan button.p-kuning{background:#fdf3d8;border-color:#e6c261;color:#7a5600}
 .putusan button.p-abu{background:#eef0f4;border-color:#c9d1dd;color:#47536a}
-.kaki{display:flex;justify-content:space-between;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--garis)}
+.kaki-dialog{display:flex;justify-content:space-between;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--garis)}
 @media (max-width:560px){.putusan{grid-template-columns:1fr}}
+
+/* mode gelap */
+#tombol_tema{position:fixed;left:14px;bottom:14px;z-index:10;background:#fff;border:1px solid var(--garis);color:var(--teks);border-radius:20px;padding:6px 12px;font-size:12px;font-weight:500;box-shadow:0 4px 14px #0003}
+:root[data-tema=gelap]{color-scheme:dark;--navy:#0b1a30;--biru:#5b9df5;--latar:#10141b;--garis:#2c3442;--teks:#e4e9f1;--redup:#98a4b8;--merah:#f08585;--hijau:#6fcf8a}
+[data-tema=gelap] :is(input,select,textarea){background:#141922;border-color:#3a4456;color:var(--teks)}
+[data-tema=gelap] :is(button,.tombol){color:#1c1606}
+[data-tema=gelap] :is(.polos,.cip:not(.pilih),#tombol_tema){background:#283041;color:var(--teks)}
+[data-tema=gelap] :is(.panel,#form,.tab button,th,dialog,.kartu,details.menu-atas>div,#sibuk div,#format>.deret:last-child){background:#1a202b;color:var(--teks)}
+[data-tema=gelap] th{color:var(--redup)}
+[data-tema=gelap] dialog{border:1px solid var(--garis)}
+[data-tema=gelap] .cip.pilih{background:var(--biru);color:#08101d}
+[data-tema=gelap] .tab button[aria-selected=true]{border-color:var(--biru);box-shadow:inset 0 -3px 0 var(--biru)}
+[data-tema=gelap] button.lipat{background:none;color:inherit}
+[data-tema=gelap] tbody tr:hover{background:#222a38}
+[data-tema=gelap] tr.kelompok td{background:#252d3c}
+[data-tema=gelap] table.rinci tr.pas td{background:#17321f}
+[data-tema=gelap] :is(table.rinci tr.beda td,.angka-besar .awas){background:#3a1d20;border-color:#6e3338}
+[data-tema=gelap] :is(.seret){background:#161c26;border-color:#3a4456}
+[data-tema=gelap] .seret:is(:hover,.di-atas,:focus-within){background:#1b2a42;border-color:var(--biru)}
+[data-tema=gelap] .tag{background:#47222a;color:#ffb3b3}
+[data-tema=gelap] .tag.kuning{background:#45360f;color:#ffd978}
+[data-tema=gelap] .tag.hijau{background:#1c3b27;color:#9fe3b1}
+[data-tema=gelap] :is(.merah input,.merah textarea,.merah select){background:#33191c;border-color:#c25555}
+[data-tema=gelap] :is(input.lama,select.lama,.foto figure.lama){background:#342a0d;border-color:#b8901f}
+[data-tema=gelap] .putusan button.p-hijau{background:#16351f;border-color:#3f8a56;color:#9fe3b1}
+[data-tema=gelap] .putusan button.p-merah{background:#3d1b1e;border-color:#a44a4f;color:#ffb3b3}
+[data-tema=gelap] .putusan button.p-biru{background:#152c4a;border-color:#3f6fae;color:#a9cdff}
+[data-tema=gelap] .putusan button.p-kuning{background:#3b2f0c;border-color:#9a7a1c;color:#ffd978}
+[data-tema=gelap] .putusan button.p-abu{background:#283041;border-color:#4a5568;color:#c3cddd}
+[data-tema=gelap] #pesan:not(.gagal){background:#2b3b58}
+[data-tema=gelap] #pesan.gagal{background:#8f2f2f;color:#fff}

@@ -35,7 +35,9 @@ async def tolak_lintas_situs(request: Request, lanjut):
     asal = request.headers.get("origin")
     if request.method != "GET" and asal and asal.split("//")[-1] != request.headers.get("host"):
         return JSONResponse({"detail": "Ditolak"}, status_code=403)
-    return await lanjut(request)
+    jawab = await lanjut(request)
+    jawab.headers.setdefault("Cache-Control", "no-cache")  # setelah update, browser tidak memakai file lama
+    return jawab
 
 
 app.include_router(monum.router)
