@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+python-multipart
+python-docx
+pypdfium2
+pytesseract
+pillow
+opencv-python-headless
+openpyxl
+xlrd

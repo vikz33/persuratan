@@ -1,0 +1,12 @@
+{
+  "BC 1.6": {
+    "nama": "Pemberitahuan Pabean Pengeluaran Barang dari Kawasan Pabean untuk Ditimbun di Pusat Logistik Berikat (BC 1.6)",
+    "dasar_pembuka": "Berdasarkan Pasal 17 Ayat (2) Peraturan Direktur Jenderal Bea dan Cukai Nomor PER-02/BC/2016 tentang Tata Laksana Pengeluaran Barang Impor dari Kawasan Pabean untuk Ditimbun di Pusat Logistik Berikat, perubahan BC 1.6 dapat dilakukan terhadap semua elemen data, kecuali:",
+    "dasar_butir": ["a. identitas Penyelenggara PLB, Pengusaha PLB, atau PDPLB;", "b. perubahan pihak pemilik barang;", "c. kode Kantor Pabean; dan/atau", "d. kategori barang."]
+  },
+  "BC 2.8": {
+    "nama": "Pemberitahuan Impor Barang dari Pusat Logistik Berikat (BC 2.8)",
+    "dasar_pembuka": "Berdasarkan Pasal 33 Peraturan Direktur Jenderal Bea dan Cukai Nomor PER-03/BC/2016 tentang Tata Laksana Pengeluaran Barang Impor dari Pusat Logistik Berikat untuk Diimpor untuk Dipakai, BC 2.8 yang telah mendapat nomor pendaftaran dapat diubah dengan persetujuan Kepala Kantor Pengawas, apabila:",
+    "dasar_butir": ["a. sebagian atau seluruh barang impor belum keluar dari PLB;", "b. kesalahan bukan merupakan temuan pejabat; atau", "c. belum mendapatkan penetapan pejabat.", "Perubahan tidak dapat dilakukan atas identitas importir dan penerima barang, kode Kantor Pabean, kategori barang, jumlah dan jenis barang, serta data yang mengubah jumlah pungutan."]
+  }
+}

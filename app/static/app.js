@@ -1,0 +1,202 @@
+"use strict";
+const $ = (s) => document.querySelector(s);
+let id = null, data = null, isian = null, aktif = null, pejabat = {}, jenis = [], antrean = Promise.resolve(), tunda;
+
+async function api(url, opsi = {}) {
+  if (opsi.json !== undefined) {
+    opsi.body = JSON.stringify(opsi.json);
+    opsi.headers = { "Content-Type": "application/json" };
+  }
+  const r = await fetch(url, opsi);
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+  return r.json();
+}
+const status = (t) => ($("#status").textContent = t);
+const el = (tag, attr = {}, ...anak) => {
+  const e = Object.assign(document.createElement(tag), attr);
+  e.append(...anak);
+  return e;
+};
+
+function simpan() {
+  clearTimeout(tunda);
+  tunda = setTimeout(simpanSekarang, 600);
+}
+function simpanSekarang() {
+  clearTimeout(tunda);
+  if (!id) return antrean;
+  const tujuan = id, salinan = JSON.parse(JSON.stringify(isian));
+  antrean = antrean.then(() => api(`/api/berkas/${tujuan}`, { method: "PUT", json: salinan }))
+    .then(() => status("Tersimpan"), (e) => status("Gagal menyimpan: " + e.message));
+  return antrean;
+}
+
+function kontrol(obj, kunci, tag = "input", pilihan) {
+  const k = el(tag);
+  if (pilihan) for (const [v, t] of pilihan) k.append(el("option", { value: v }, t));
+  k.value = obj[kunci] || "";
+  const tandai = () => k.parentElement?.classList.toggle("merah", !k.value);
+  k.addEventListener("input", () => { obj[kunci] = k.value; tandai(); simpan(); });
+  if (!pilihan) k.addEventListener("focus", () => (aktif = k));
+  return k;
+}
+function kolom(label, kunci, tag, pilihan) {
+  const k = kontrol(isian, kunci, tag, pilihan);
+  return el("label", { className: "f" + (k.value ? "" : " merah") }, el("span", {}, label), k);
+}
+function daftar(kunci, bidang) {
+  const wadah = el("div");
+  const gambar = () => {
+    wadah.replaceChildren();
+    isian[kunci].forEach((item, i) => {
+      const baris = el("div", { className: "baris" });
+      for (const [b, ph, tag] of bidang) {
+        const obj = b ? item : isian[kunci];
+        const k = kontrol(obj, b || i, tag);
+        k.placeholder = ph;
+        baris.append(k);
+      }
+      baris.append(el("button", { type: "button", className: "polos", title: "Hapus baris", onclick: () => { isian[kunci].splice(i, 1); gambar(); simpan(); } }, "✕"));
+      wadah.append(baris);
+    });
+    wadah.append(el("button", { type: "button", className: "polos", onclick: () => { isian[kunci].push(bidang[0][0] ? {} : ""); gambar(); } }, "+ Tambah"));
+  };
+  gambar();
+  return wadah;
+}
+
+function gambarForm() {
+  for (const k of ["perubahan", "kronologi", "dokumen"]) isian[k] ||= [];
+  const yaTidak = [["", "— belum dinilai —"], ["ya", "Ada / Sesuai"], ["tidak", "Tidak"]];
+  const foto = el("input", { type: "file", accept: "image/jpeg,image/png", multiple: true });
+  const jumlah = el("span", {}, `${data.foto.length} foto `);
+  const segarkan = async () => { data.foto = (await api(`/api/berkas/${id}`)).foto; jumlah.textContent = `${data.foto.length} foto `; };
+  foto.onchange = async () => {
+    try {
+      for (const f of foto.files) {
+        const fd = new FormData(); fd.append("foto", f);
+        await api(`/api/berkas/${id}/foto`, { method: "POST", body: fd });
+      }
+    } catch (e) { alert(e.message); }
+    foto.value = ""; segarkan();
+  };
+  const h = (t) => el("h2", {}, t);
+  $("#form").replaceChildren(
+    h("Surat"),
+    kolom("Jenis dokumen", "jenis", "select", [["", "— pilih —"], ...jenis.map((j) => [j, j])]),
+    kolom("Nama perusahaan", "perusahaan"), kolom("NPWP", "npwp"),
+    kolom("Nomor surat", "nomor_surat"), kolom("Tanggal surat", "tanggal_surat"),
+    h("Dokumen pabean"),
+    kolom("Nomor pengajuan", "nomor_aju"), kolom("Nomor pendaftaran", "nopen"), kolom("Tanggal pendaftaran", "tanggal_daftar"),
+    kolom("Nomor dan tanggal SPPB", "sppb"), kolom("Pengusaha PLB/PDPLB", "pengusaha_plb"), kolom("Pemilik barang", "pemilik_barang"),
+    h("Perubahan data"),
+    daftar("perubahan", [["uraian", "Uraian"], ["salah", "Tertulis (salah)"], ["benar", "Seharusnya"]]),
+    h("Alasan dan kronologi"),
+    kolom("Alasan", "alasan", "textarea"), daftar("kronologi", [[null, "Butir kronologi", "textarea"]]),
+    h("Dokumen pendukung"),
+    daftar("dokumen", [[null, "Nama dokumen"]]),
+    el("p", {}, jumlah, foto, el("button", { type: "button", className: "polos", onclick: async () => { await api(`/api/berkas/${id}/foto`, { method: "DELETE" }); segarkan(); } }, "Kosongkan foto")),
+    h("Penilaian pemeriksa"),
+    kolom("Surat permohonan disertai alasan", "cek_surat_hasil", "select", yaTidak),
+    kolom("Dokumen pendukung", "cek_dukung_hasil", "select", yaTidak),
+    kolom("Data CEISA dibandingkan dengan yang diajukan", "cek_ceisa_hasil", "select", yaTidak),
+    kolom("Pengecekan fisik barang", "cek_fisik_hasil", "select", yaTidak),
+    kolom("Berita acara wawancara", "berita_acara", "select", [["", "— belum —"], ["tolak", "Ditolak"], ["setuju", "Disetujui"], ["dalami", "Diteruskan dengan penelitian mendalam"]]),
+    kolom("Catatan pemeriksaan fisik", "cek_fisik", "textarea"),
+    kolom("Status CEISA 4.0 dan IT Inventory", "status_sistem", "textarea"),
+    kolom("Analisis pemeriksa", "analisis", "textarea"),
+    kolom("Kesimpulan", "kesimpulan", "select", [["", "— belum —"], ["kembali", "Dikembalikan"], ["terima", "Diteruskan, rekomendasi diterima"], ["dalami", "Diteruskan, penelitian lebih mendalam"]]),
+    kolom("Tanggal analisis", "tanggal_analisis"),
+  );
+}
+
+function isiDariPdf(teks) {
+  teks = teks.replace(/^[\s:|]+/, "");
+  if (!aktif || !aktif.isConnected) return status("Klik dulu kolom yang mau diisi");
+  const tambah = aktif.tagName === "TEXTAREA" && aktif.value;
+  aktif.value = tambah ? `${aktif.value} ${teks}` : teks;
+  aktif.dispatchEvent(new Event("input"));
+}
+
+function gambarPdf() {
+  $("#pdf").replaceChildren(...data.halaman.map((h, n) => {
+    const wadah = el("div", { className: "halaman" }, el("img", { src: `/api/berkas/${id}/hal/${n + 1}`, alt: `Halaman ${n + 1}` }));
+    let awal, kotak;
+    const titik = (e) => { const r = wadah.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+    wadah.onpointerdown = (e) => { e.preventDefault(); wadah.setPointerCapture(e.pointerId); awal = titik(e); kotak = el("div", { className: "kotak" }); wadah.append(kotak); };
+    wadah.onpointermove = (e) => {
+      if (!awal) return;
+      const [x, y] = titik(e);
+      Object.assign(kotak.style, { left: Math.min(x, awal[0]) * 100 + "%", top: Math.min(y, awal[1]) * 100 + "%", width: Math.abs(x - awal[0]) * 100 + "%", height: Math.abs(y - awal[1]) * 100 + "%" });
+    };
+    wadah.onpointercancel = () => { awal = null; kotak?.remove(); };
+    wadah.onpointerup = (e) => {
+      if (!awal) return;
+      const [x, y] = titik(e);
+      const x0 = Math.min(x, awal[0]) * h.lebar, x1 = Math.max(x, awal[0]) * h.lebar;
+      const y0 = Math.min(y, awal[1]) * h.tinggi, y1 = Math.max(y, awal[1]) * h.tinggi;
+      const klik = x1 - x0 < 8 && y1 - y0 < 8;
+      const kata = h.kata.filter((k) => {
+        if (klik) return x0 >= k.x && x0 <= k.x + k.w && y0 >= k.y && y0 <= k.y + k.h;
+        const cx = k.x + k.w / 2, cy = k.y + k.h / 2;
+        return cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1;
+      });
+      awal = null; kotak.remove();
+      // urutkan per baris, lalu kiri ke kanan
+      kata.sort((a, b) => a.y + a.h / 2 - (b.y + b.h / 2));
+      const baris = [];
+      for (const k of kata) {
+        const t = baris.at(-1);
+        if (t && Math.abs(k.y + k.h / 2 - (t[0].y + t[0].h / 2)) < t[0].h * 0.7) t.push(k);
+        else baris.push([k]);
+      }
+      if (kata.length) isiDariPdf(baris.map((b) => b.sort((a, c) => a.x - c.x).map((k) => k.t).join(" ")).join(" "));
+    };
+    return wadah;
+  }));
+}
+
+async function buka(baru) {
+  await simpanSekarang();
+  const d = await api(`/api/berkas/${baru}`);
+  id = baru; data = d; isian = d.isian; aktif = null;
+  gambarPdf(); gambarForm();
+  $("#form").hidden = false; $("#unduh").disabled = $("#hapus").disabled = false;
+  $("#riwayat").value = id;
+}
+async function muatRiwayat() {
+  const semua = await api("/api/berkas");
+  $("#riwayat").replaceChildren(el("option", { value: "" }, "Riwayat berkas…"),
+    ...semua.map((b) => el("option", { value: b.id }, `${b.dibuat.slice(0, 10)} · ${b.perusahaan || "?"} · ${b.nomor}`)));
+  if (id) $("#riwayat").value = id;
+}
+
+$("#unggah").onchange = async (e) => {
+  const f = e.target.files[0];
+  e.target.value = "";
+  if (!f) return;
+  status("Membaca surat… (bisa sampai satu menit)");
+  try {
+    const fd = new FormData(); fd.append("pdf", f);
+    const r = await api("/api/berkas", { method: "POST", body: fd });
+    await buka(r.id); await muatRiwayat();
+    status("Selesai. Periksa setiap isian dengan suratnya.");
+  } catch (err) { status(err.message); }
+};
+$("#riwayat").onchange = (e) => e.target.value && buka(e.target.value);
+$("#hapus").onclick = async () => {
+  if (!confirm("Hapus berkas ini beserta PDF dan fotonya? Tidak bisa dikembalikan.")) return;
+  clearTimeout(tunda);
+  await antrean;
+  await api(`/api/berkas/${id}`, { method: "DELETE" });
+  id = null; location.reload();
+};
+$("#unduh").onclick = async () => { await simpanSekarang(); location.href = `/api/berkas/${id}/word`; };
+for (const k of ["nama", "jabatan"]) $("#p_" + k).onchange = (e) => { pejabat[k] = e.target.value; api("/api/pengaturan", { method: "PUT", json: pejabat }); };
+
+(async () => {
+  const info = await api("/api/info");
+  jenis = info.jenis; pejabat = info.pejabat;
+  $("#p_nama").value = pejabat.nama || ""; $("#p_jabatan").value = pejabat.jabatan || "";
+  muatRiwayat();
+})();

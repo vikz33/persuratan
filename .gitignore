@@ -1,0 +1,9 @@
+data/
+__pycache__/
+*.pyc
+CATATAN.md
+*.docx
+*.xlsx
+*.xls
+*.pdf
+*.zip

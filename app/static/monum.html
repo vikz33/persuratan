@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Monum - Persuratan</title><link rel="stylesheet" href="gaya.css">
+</head>
+<body>
+<header>
+  <a class="pulang" href="/">← Beranda</a><h1>Monum</h1>
+  <span class="kanan">
+    <label id="w_periode" hidden>Bulan data <select id="periode"></select></label>
+    <label class="tombol">Unggah master<input id="master" class="sembunyi" type="file" accept=".xlsx"></label>
+    <details class="menu-atas"><summary>Pengaturan</summary>
+      <div>
+        <label class="f"><span>Nama pejabat (tanda tangan uji petik)</span><input id="p_nama"></label>
+        <label class="f"><span>Jabatan</span><input id="p_jabatan"></label>
+        <a class="tombol polos" href="/api/monum/cadangan">Cadangkan data</a>
+        <button id="lupa" class="polos">Lupakan format IT tersimpan</button>
+        <label class="tombol polos">Pulihkan dari cadangan<input id="pulihkan" class="sembunyi" type="file" accept=".zip"></label>
+      </div>
+    </details>
+  </span>
+</header>
+<div class="wadah">
+  <section class="panel" id="s_awal" hidden>
+    <label class="seret" data-untuk="master"><strong>Mulai dengan file master CEISA</strong>
+      <span class="redup">Klik atau tarik file .xlsx ke sini</span></label>
+  </section>
+  <section class="panel" id="s_pt" hidden>
+    <h2>Perusahaan yang diawasi</h2>
+    <div class="deret" id="diawasi"></div>
+    <div class="deret" style="margin-top:12px">
+      <input id="cari" list="semua_pt" placeholder="Tambah perusahaan: ketik nama" style="min-width:min(340px,100%)">
+      <datalist id="semua_pt"></datalist>
+      <button id="tambah" class="polos">Tambah</button><button id="lepas" class="polos" hidden>Lepas dari daftar</button>
+    </div>
+  </section>
+  <section class="panel" id="s_semua" hidden>
+    <h2>Semua perusahaan</h2>
+    <div class="gulir"><table><thead><tr><th>Perusahaan</th><th>File IT</th><th class="angka">Dokumen</th>
+      <th>Verifikasi</th><th>Monitoring umum</th></tr></thead><tbody id="semua_isi"></tbody></table></div>
+    <div class="deret aksi">
+      <button data-semua="lengkap">Unduh semua Monum (zip)</button>
+      <button data-semua="konfirmasi" class="polos">Semua daftar konfirmasi (zip)</button>
+      <button data-semua="padanan" class="polos">Semua padanan (zip)</button>
+    </div>
+  </section>
+  <div id="kerja" hidden>
+    <nav class="tab" role="tablist">
+      <button role="tab" data-tab="it">1. File IT<small></small></button>
+      <button role="tab" data-tab="verifikasi">2. Padanan & verifikasi<small></small></button>
+      <button role="tab" data-tab="umum">3. Monitoring umum<small></small></button>
+      <button role="tab" data-tab="unduh">4. Unduh laporan<small></small></button>
+    </nav>
+
+    <section class="panel" data-isi="it">
+      <label class="seret" data-untuk="it"><strong>Unggah laporan IT Inventory</strong>
+        <span class="redup">Pemasukan dan pengeluaran, boleh beberapa file (.xls, .xlsx, .csv). Format baru akan diperiksa sekali.</span>
+        <input id="it" class="sembunyi" type="file" accept=".xls,.xlsx,.csv,.txt" multiple></label>
+      <div id="berkas"></div>
+    </section>
+
+    <section class="panel" data-isi="verifikasi">
+      <div id="v_kosong" class="redup">Unggah file IT dulu pada langkah 1.</div>
+      <div id="v_isi">
+        <div class="angka-besar" id="kartu_angka"></div>
+        <div id="ringkas"></div>
+        <div class="deret aksi">
+          <button id="x_padanan" class="polos">Unduh padanan (Excel)</button>
+          <button id="acak" class="polos">Acak ulang sampel</button>
+        </div>
+        <h2>Daftar perbedaan</h2>
+        <div class="deret aksi">
+          <button id="x_konfirmasi">1. Unduh daftar konfirmasi untuk PT</button>
+          <label class="tombol polos">2. Unggah jawaban PT<input id="jawaban" class="sembunyi" type="file" accept=".xlsx"></label>
+          <span class="redup">lalu 3. verifikasi di bawah</span>
+        </div>
+        <div class="deret aksi">
+          <input type="search" id="nomor" placeholder="Cari nomor pendaftaran" aria-label="Cari nomor pendaftaran">
+          <select id="saring" aria-label="Saring"></select>
+          <button id="konfirmasi" disabled>Catat konfirmasi / verifikasi…</button>
+        </div>
+        <div class="gulir"><table><thead><tr><th><input type="checkbox" id="pilih_semua" aria-label="Pilih semua yang tampil"></th>
+          <th>Jenis</th><th>Nomor</th><th>Temuan</th><th>Status</th><th></th></tr></thead><tbody id="daftar"></tbody></table></div>
+      </div>
+    </section>
+
+    <section class="panel" data-isi="umum">
+      <div class="deret">
+        <label class="tombol polos">Unggah / ganti template Word<input id="template" class="sembunyi" type="file" accept=".docx"></label>
+        <span id="st_template" class="redup"></span>
+      </div>
+      <div id="f1" hidden style="margin-top:16px">
+        <div class="deret aksi"><button id="salin" class="polos" type="button">Salin isian bulan lalu</button>
+          <span class="redup">Yang kuning masih sama dengan bulan lalu, periksa sebelum diunduh.</span></div>
+        <form id="isian" class="kolom2">
+          <label class="f"><span>Tanggal pelaksanaan</span><input name="pelaksanaan" placeholder="22 - 28 Oktober 2026"></label>
+          <label class="f"><span>Tanggal akses CCTV</span><input name="tgl_cctv" placeholder="28 Oktober 2026"></label>
+          <label class="f"><span>Tanggal rekaman yang diputar ulang</span><input name="tgl_putar" placeholder="22 Oktober 2026"></label>
+          <label class="f"><span>Kesimpulan</span><select name="kesimpulan">
+            <option value="">Pilih…</option><option value="1">Telah sesuai</option>
+            <option value="2">Terdapat perbaikan data baru</option><option value="3">Terdapat ketidaksesuaian</option></select></label>
+          <label class="f"><span>Nomor check list yang tidak sesuai</span><input name="nomor_cek"></label>
+        </form>
+        <h2 style="margin-top:12px">Foto dan tangkapan layar bulan ini</h2>
+        <p class="redup">Bingkai hijau = sudah diganti. Lainnya masih gambar dari template.</p>
+        <div class="foto" id="foto"></div>
+      </div>
+    </section>
+
+    <section class="panel" data-isi="unduh">
+      <h2>Laporan</h2>
+      <p id="syarat"></p>
+      <div class="deret">
+        <button id="x_lengkap">Unduh Monum lengkap (Word)</button>
+        <button id="x_ujipetik" class="polos">Unduh uji petik saja</button>
+      </div>
+    </section>
+  </div>
+</div>
+<dialog id="kotak">
+  <h2 id="k_judul"></h2>
+  <div class="gulir" id="k_rincian"></div>
+  <p id="k_penjelasan" hidden></p>
+  <input type="text" id="k_alasan" placeholder="Keterangan konfirmasi / hasil verifikasi">
+  <div class="deret">
+    <button data-h="konfirmasi" class="polos">Sudah dikonfirmasi</button>
+    <button data-h="sesuai">Verifikasi: sesuai</button><button data-h="catatan" class="polos">Verifikasi: dengan catatan</button>
+    <button data-h="tidak" class="polos">Verifikasi: tidak sesuai</button>
+    <button data-h="batal" class="polos">Dokumen batal</button>
+    <span class="kanan"><button data-h="" class="polos">Hapus status</button><button id="k_tutup" class="polos">Tutup</button></span>
+  </div>
+</dialog>
+<dialog id="format">
+  <h2 id="f_judul"></h2>
+  <p class="redup">Pastikan tiap data diambil dari kolom yang benar. Pilihan ini diingat untuk format yang sama.</p>
+  <div class="deret">
+    <label>Judul kolom ada di baris <input type="number" id="f_kepala" min="1" style="width:80px"></label>
+    <label>setinggi <select id="f_tinggi"><option>1</option><option>2</option><option>3</option></select> baris</label>
+    <details><summary>Lihat awal file</summary><ol id="f_atas" class="redup"></ol></details>
+  </div>
+  <div class="kolom2" id="f_kolom" style="margin-top:12px"></div>
+  <div class="deret">
+    <label><input type="checkbox" id="f_turun"> Nomor kosong mengikuti baris di atasnya</label>
+    <label>Format angka <select id="f_angka"><option value="auto">Otomatis</option>
+      <option value="id">1.234,56</option><option value="en">1,234.56</option></select></label>
+  </div>
+  <p id="f_hasil"></p>
+  <div class="gulir"><table><thead><tr><th>Jenis</th><th>Nomor</th><th>Tanggal</th><th>Uraian</th><th class="angka">Jumlah</th><th>Satuan</th></tr></thead><tbody id="f_contoh"></tbody></table></div>
+  <div class="deret" style="margin-top:14px">
+    <button id="f_simpan">Sudah benar, pakai</button><button id="f_lewati" class="polos">Lewati file ini</button>
+  </div>
+</dialog>
+<div id="sibuk" role="status" hidden><div><i></i><span></span></div></div>
+<div id="pesan" role="alert" hidden title="Klik untuk menutup"></div>
+<script src="monum.js"></script>
+</body>
+</html>

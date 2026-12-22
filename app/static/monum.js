@@ -1,0 +1,484 @@
+"use strict";
+const $ = (s) => document.querySelector(s);
+const el = (tag, attr = {}, ...anak) => {
+  const e = Object.assign(document.createElement(tag), attr);
+  e.append(...anak);
+  return e;
+};
+let periode = "", pt = "", semua = [], diawasi = [], data = null, terpilih = new Set(), dibuka = [], versi = 0;
+
+async function api(url, opsi = {}) {
+  if (opsi.json !== undefined) {
+    opsi.body = JSON.stringify(opsi.json);
+    opsi.headers = { "Content-Type": "application/json" };
+  }
+  const r = await fetch(url, opsi);
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+  return r;
+}
+const json = async (url, opsi) => (await api(url, opsi)).json();
+let jeda, tab = "";
+function pesan(t, gagal) {
+  const p = $("#pesan");
+  clearTimeout(jeda);
+  p.textContent = t;
+  p.className = gagal ? "gagal" : "";
+  p.hidden = false;
+  if (!gagal) jeda = setTimeout(() => (p.hidden = true), 4000);
+}
+$("#pesan").onclick = () => ($("#pesan").hidden = true);
+async function coba(teks, f) {
+  $("#pesan").hidden = true;
+  $("#sibuk span").textContent = teks;
+  $("#sibuk").hidden = !!document.querySelector("dialog[open]");
+  try { await f(); }
+  catch (e) { pesan(e.message, true); }
+  finally { $("#sibuk").hidden = true; }
+}
+function bukaTab(nama) {
+  tab = nama;
+  for (const b of document.querySelectorAll("[data-tab]")) b.setAttribute("aria-selected", b.dataset.tab === nama);
+  for (const x of document.querySelectorAll("[data-isi]")) x.hidden = x.dataset.isi !== nama;
+}
+for (const b of document.querySelectorAll("[data-tab]")) b.onclick = () => bukaTab(b.dataset.tab);
+for (const z of document.querySelectorAll(".seret")) {
+  const input = () => $(`#${z.dataset.untuk}`);
+  if (z.dataset.untuk === "master") { z.onclick = () => input().click(); z.tabIndex = 0; }
+  z.ondragover = (e) => { e.preventDefault(); z.classList.add("di-atas"); };
+  z.ondragleave = () => z.classList.remove("di-atas");
+  z.ondrop = (e) => {
+    e.preventDefault();
+    z.classList.remove("di-atas");
+    input().files = e.dataTransfer.files;
+    input().dispatchEvent(new Event("change"));
+  };
+}
+const BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+const namaBulan = (p) => `${BULAN[+p.slice(5) - 1]} ${p.slice(0, 4)}`;
+const basis = () => `/api/monum/kerja/${periode}/${pt}`;
+function form(files, nama = "berkas") {
+  const f = new FormData();
+  for (const x of files) f.append(nama, x);
+  return f;
+}
+function pilihBerkas(id, f) {
+  $(id).addEventListener("change", async (e) => {
+    const files = [...e.target.files];
+    e.target.value = "";
+    if (files.length) await f(files);
+  });
+}
+
+async function mulai(pilih) {
+  const i = await json("/api/monum/info");
+  diawasi = i.diawasi;
+  $("#periode").replaceChildren(...i.periode.map((p) => el("option", { value: p }, namaBulan(p))));
+  periode = pilih || i.periode[0] || "";
+  $("#periode").value = periode;
+  $("#s_pt").hidden = !periode;
+  $("#s_awal").hidden = !!periode;
+  $("#w_periode").hidden = !periode;
+  if (!periode) return;
+  semua = await json(`/api/monum/perusahaan/${periode}`);
+  $("#semua_pt").replaceChildren(...semua.map((p) => el("option", { value: p.nama })));
+  gambarPt();
+  await muat();
+}
+function gambarPt() {
+  $("#diawasi").replaceChildren(...diawasi.map((k) => {
+    const p = semua.find((x) => x.kunci === k);
+    return el("button", {
+      className: "cip" + (k === pt ? " pilih" : ""), disabled: !p,
+      title: p ? `${p.dok} dokumen` : "Tidak ada di data bulan ini",
+      onclick: () => { pt = k; $("#nomor").value = ""; gambarPt(); coba("Memadankan…", muat); },
+    }, p ? p.nama : k);
+  }));
+  $("#lepas").hidden = !diawasi.includes(pt);
+}
+
+async function muat() {
+  await muatSemua();
+  $("#kerja").hidden = !pt || !semua.some((p) => p.kunci === pt);
+  if ($("#kerja").hidden) return;
+  const tujuan = basis(), d = await json(tujuan);
+  if (tujuan !== basis()) return;
+  data = d;
+  versi++;
+  terpilih.clear();
+  $("#berkas").replaceChildren(data.berkas.length ? el("table", { style: "margin-top:12px" }, ...data.berkas.map((b) => el("tr", {},
+    el("td", {}, b.nama), el("td", {}, b.pt), el("td", { className: "angka" }, `${b.baris} baris`),
+    el("td", {}, el("button", { className: "polos", title: "Hapus file", onclick: () => coba("Menghapus…", async () => {
+      await api(`${basis()}/it?nama=${encodeURIComponent(b.nama)}`, { method: "DELETE" });
+      await muat();
+    }) }, "Hapus"))))) : "");
+  $("#v_kosong").hidden = data.berkas.length > 0;
+  $("#v_isi").hidden = !data.berkas.length;
+  gambarRingkas();
+  const jenis = $("#saring").value;
+  $("#saring").replaceChildren(el("option", { value: "" }, "Semua"),
+    el("option", { value: "belum" }, "Belum diverifikasi"),
+    ...[...new Set(data.dok.flatMap((d) => d.masalah.length ? d.masalah : ["Uraian berbeda"]))].map((m) => el("option", { value: m }, m)));
+  $("#saring").value = [...$("#saring").options].some((o) => o.value === jenis) ? jenis : "";
+  gambarDaftar();
+  $("#st_template").textContent = data.template ? "Template tersimpan di komputer ini." : "Belum ada template untuk perusahaan ini.";
+  $("#f1").hidden = !data.template;
+  for (const k of $("#isian").elements) k.value = data.isian[k.name] || "";
+  tandaiSalinan();
+  $("#salin").disabled = !data.lalu;
+  $("#salin").textContent = data.lalu ? `Salin isian ${namaBulan(data.lalu)}` : "Belum ada isian bulan lalu";
+  gambarFoto();
+  gambarLangkah();
+  bukaTab(tab && kunciTab === basis() ? tab : data.berkas.length ? "verifikasi" : "it");
+  kunciTab = basis();
+}
+let kunciTab = "";
+function gambarLangkah() {
+  const n = data.jenis.reduce((a, j) => a + j.perlu, 0), ada = data.berkas.length > 0;
+  const set = (nama, teks, kelas = "") => {
+    const b = $(`[data-tab=${nama}]`);
+    b.querySelector("small").textContent = teks;
+    b.className = kelas;
+  };
+  set("it", ada ? `${data.berkas.length} file` : "Belum ada file", ada ? "beres" : "");
+  set("verifikasi", !ada ? "Menunggu file IT" : n ? `${n} belum diverifikasi` : "Selesai", !ada ? "" : n ? "perlu" : "beres");
+  set("umum", !data.template ? "Belum ada template" : data.isian.pelaksanaan ? "Terisi" : "Perlu diisi", data.template && data.isian.pelaksanaan ? "beres" : "");
+  set("unduh", !ada ? "Belum siap" : n ? "Belum siap" : "Siap", ada && !n ? "beres" : "");
+  $("#syarat").textContent = !ada ? "Unggah file IT dulu." : n ? `Masih ada ${n} dokumen yang belum diverifikasi.`
+    : data.template ? "Semua siap diunduh." : "Uji petik siap. Untuk laporan lengkap, unggah template pada langkah 3.";
+  const total = data.jenis.reduce((a, j) => a + j.populasi, 0), sampel = data.jenis.reduce((a, j) => a + j.diperiksa, 0);
+  $("#kartu_angka").replaceChildren(...[["Dokumen dipadankan", total], ["Belum diverifikasi", n], ["Masuk sampel laporan", sampel]].map(([t, v], i) =>
+    el("div", { className: i === 1 && v ? "awas" : "" }, el("strong", {}, v.toLocaleString("id-ID")), t)));
+}
+
+function gambarRingkas() {
+  const t = el("table", {}, el("tr", {}, ...["Jenis", "Dok. CEISA", "Dok. IT", "Populasi", "Diperiksa", "Belum diverifikasi"].map((h, i) =>
+    el("th", { className: i ? "angka" : "" }, h))));
+  for (const j of data.jenis)
+    t.append(el("tr", {}, el("td", {}, j.jenis), ...[j.ceisa, j.it, j.populasi, j.diperiksa, j.perlu]
+      .map((v) => el("td", { className: "angka" }, String(v)))));
+  $("#ringkas").replaceChildren(t);
+  const n = data.jenis.reduce((a, j) => a + j.perlu, 0);
+  $("#x_lengkap").disabled = !data.template || !data.berkas.length || n > 0;
+  $("#x_ujipetik").disabled = !data.berkas.length || n > 0;
+}
+
+const NAMA_HASIL = { konfirmasi: "Menunggu verifikasi", sesuai: "Sesuai", catatan: "Sesuai dengan catatan", tidak: "Tidak sesuai", batal: "Batal" };
+function tampil() {
+  const s = $("#saring").value, c = $("#nomor").value.trim();
+  return data.dok.filter((d) => d.nopen.includes(c)).filter((d) => !s || (s === "belum" ? d.wajib : (d.masalah.length ? d.masalah : ["Uraian berbeda"]).includes(s)));
+}
+// Tiap dokumen masuk satu kelompok: temuan terberat menurut urutan ini.
+const KELOMPOK = ["Tidak ada di IT Inventory", "Tidak ada di CEISA", "Jumlah atau satuan berbeda", "Selisih 1000x (cek titik ribuan)",
+  "Tanggal berbeda", "Status CEISA: pembatalan", "Verifikasi dengan catatan", "Uraian berbeda"];
+const kelompok = (d) => d.keputusan?.hasil === "catatan" ? "Verifikasi dengan catatan" : KELOMPOK.find((m) => d.masalah.includes(m)) || "Uraian berbeda";
+const terbuka = new Set(KELOMPOK.slice(0, -1)); // uraian berbeda biasanya tidak masalah: tertutup dulu
+const dicari = () => $("#saring").value || $("#nomor").value.trim();
+const kelihatan = () => tampil().filter((d) => dicari() || terbuka.has(kelompok(d)));
+function baris(d) {
+  const cek = el("input", { type: "checkbox", checked: terpilih.has(d.kunci) });
+  cek.onchange = () => { terpilih[cek.checked ? "add" : "delete"](d.kunci); gambarDaftar(); };
+  const k = d.keputusan;
+  return el("tr", {}, el("td", {}, cek), el("td", {}, d.jenis), el("td", {}, d.nopen),
+    el("td", {}, ...(d.masalah.length ? d.masalah.map((m) => el("span", { className: "tag" }, m)) : [el("span", { className: "tag kuning" }, "Uraian berbeda")])),
+    el("td", {}, k ? el("span", { className: "tag hijau" }, NAMA_HASIL[k.hasil]) : "", k?.alasan || k?.penjelasan || ""),
+    el("td", {}, el("button", { className: "polos", onclick: () => buka([d]) }, "Lihat")));
+}
+function gambarDaftar() {
+  const isi = $("#daftar"), geser = isi.closest(".gulir").scrollTop, semuanya = tampil();
+  isi.replaceChildren();
+  for (const nama of KELOMPOK) {
+    const docs = semuanya.filter((d) => kelompok(d) === nama);
+    if (!docs.length) continue;
+    const tampak = !!dicari() || terbuka.has(nama), n = docs.filter((d) => terpilih.has(d.kunci)).length;
+    const cek = el("input", { type: "checkbox", checked: n === docs.length, indeterminate: n > 0 && n < docs.length,
+      ariaLabel: `Pilih semua: ${nama}` });
+    cek.onchange = () => { for (const d of docs) terpilih[cek.checked ? "add" : "delete"](d.kunci); gambarDaftar(); };
+    const belum = docs.filter((d) => d.wajib).length;
+    const judul = el("button", { type: "button", className: "lipat", disabled: !!dicari(), ariaExpanded: String(tampak),
+      onclick: () => { terbuka[terbuka.has(nama) ? "delete" : "add"](nama); gambarDaftar(); } },
+      `${tampak ? "▾" : "▸"} ${nama} (${docs.length})`);
+    isi.append(el("tr", { className: "kelompok" }, el("td", {}, cek), el("td", { colSpan: 5 }, judul,
+      belum ? el("span", { className: "tag" }, `${belum} belum diverifikasi`) : "")));
+    if (tampak) isi.append(...docs.map(baris));
+  }
+  if (!isi.children.length)
+    isi.append(el("tr", {}, el("td", { colSpan: 6, className: "redup" }, "Tidak ada dokumen yang cocok dengan saringan.")));
+  isi.closest(".gulir").scrollTop = geser;
+  tombol();
+}
+const tombol = () => {
+  $("#konfirmasi").disabled = !terpilih.size;
+  $("#konfirmasi").textContent = terpilih.size ? `Catat konfirmasi / verifikasi (${terpilih.size})…` : "Catat konfirmasi / verifikasi…";
+};
+
+const angkaId = (v) => v.toLocaleString("id-ID", { maximumFractionDigits: 4 });
+const jumlahkan = (baris) => baris.reduce((a, x) => a + x[1], 0);
+// Barang dikelompokkan per padanan; tiap kelompok dan tiap satuan diberi total.
+function isiRincian(tabel, grup) {
+  const total = (label, c, i, kelas) => {
+    const s = Math.round((c - i) * 10000) / 10000, cocok = Math.abs(s) <= 0.02;
+    return el("tr", { className: `${kelas} ${cocok ? "pas" : "beda"}` },
+      el("td", {}, label), el("td", {}, angkaId(c)),
+      el("td", {}, cocok ? "Cocok" : `Selisih ${angkaId(Math.abs(s))} (${s > 0 ? "IT kurang" : "IT lebih"})`),
+      el("td", {}, angkaId(i)));
+  };
+  const perSatuan = new Map();
+  const urut = [...grup].sort((a, b) => Math.abs(b.selisih) > 0.02 ? 1 : Math.abs(a.selisih) > 0.02 ? -1 : 0);
+  for (const b of urut) {
+    for (let n = 0; n < Math.max(b.c.length, b.i.length); n++) {
+      const c = b.c[n], i = b.i[n];
+      tabel.append(el("tr", { className: n ? "" : "awal" }, ...[c?.[0] || "", c ? `${angkaId(c[1])} ${c[2]}` : "",
+        i?.[0] || "", i ? `${angkaId(i[1])} ${i[2]}` : ""].map((v) => el("td", {}, v))));
+    }
+    const sat = [...new Set([...b.c, ...b.i].map((x) => x[2]))];
+    for (const [sisi, baris] of [[0, b.c], [1, b.i]])
+      for (const x of baris) {
+        const t = perSatuan.get(x[2]) || perSatuan.set(x[2], [0, 0]).get(x[2]);
+        t[sisi] += x[1];
+      }
+    if (b.c.length > 1 || b.i.length > 1 || b.selisih)
+      tabel.append(total(`Total ${sat.join("/")}`, jumlahkan(b.c), jumlahkan(b.i), "sub"));
+  }
+  tabel.append(el("tr", { className: "judul" }, el("td", { colSpan: 4 }, "Total seluruh dokumen per satuan")));
+  for (const [s, [c, i]] of perSatuan) tabel.append(total(s, c, i, "akhir"));
+}
+
+function buka(docs) {
+  dibuka = docs.map((d) => d.kunci);
+  const satu = docs.length === 1 ? docs[0] : null;
+  $("#k_judul").textContent = satu ? `${satu.jenis} nomor ${satu.nopen}` : `${docs.length} dokumen sekaligus`;
+  const tabel = el("table", { className: "rinci" }, el("tr", {}, ...(satu ? ["Uraian CEISA", "Jumlah", "Uraian IT", "Jumlah"] : ["Jenis", "Nomor", "Masalah"]).map((h) => el("th", {}, h))));
+  if (satu) isiRincian(tabel, satu.baris);
+  else for (const d of docs) tabel.append(el("tr", {}, el("td", {}, d.jenis), el("td", {}, d.nopen), el("td", {}, d.masalah.join(", ") || "Uraian berbeda")));
+  $("#k_rincian").replaceChildren(
+    satu ? el("p", {}, `Tanggal CEISA: ${satu.tgl_c || "tidak ada"} · Tanggal IT: ${satu.tgl_i || "tidak ada"}`) : "", tabel);
+  const jelas = satu?.keputusan?.penjelasan;
+  $("#k_penjelasan").hidden = !jelas;
+  $("#k_penjelasan").textContent = jelas ? `Penjelasan perusahaan: ${jelas}` : "";
+  $("#k_alasan").value = satu?.keputusan?.alasan || "";
+  $("#k_alasan").placeholder = "Keterangan konfirmasi / hasil verifikasi";
+  $("#kotak").showModal();
+}
+for (const b of document.querySelectorAll("#kotak [data-h]"))
+  b.onclick = () => coba("Menyimpan…", async () => {
+    if (b.dataset.h === "catatan" && !$("#k_alasan").value.trim()) {
+      $("#k_alasan").placeholder = "Wajib: tulis catatannya di sini";
+      return $("#k_alasan").focus();
+    }
+    await api(`${basis()}/keputusan`, { method: "PUT", json: { kunci: dibuka, hasil: b.dataset.h, alasan: $("#k_alasan").value } });
+    $("#kotak").close();
+    await muat();
+  });
+$("#k_tutup").onclick = () => $("#kotak").close();
+$("#konfirmasi").onclick = () => buka(data.dok.filter((d) => terpilih.has(d.kunci)));
+$("#saring").onchange = $("#nomor").oninput = () => { terpilih.clear(); $("#pilih_semua").checked = false; gambarDaftar(); };
+$("#pilih_semua").onchange = (e) => { terpilih = new Set(e.target.checked ? kelihatan().map((d) => d.kunci) : []); gambarDaftar(); };
+
+function gambarFoto() {
+  $("#foto").replaceChildren(...data.gambar.map((label, n) => {
+    const input = el("input", { type: "file", accept: "image/png,image/jpeg", hidden: true });
+    input.onchange = () => input.files[0] && coba("Mengganti gambar…", async () => {
+      await api(`${basis()}/gambar/${n}`, { method: "PUT", body: form(input.files) });
+      await muat();
+    });
+    return el("figure", { className: data.salinan.foto.includes(n) ? "lama" : data.foto.includes(n) ? "baru" : "" },
+      el("img", { src: `${basis()}/gambar/${n}?v=${versi}`, alt: label, loading: "lazy" }),
+      el("figcaption", {}, data.salinan.foto.includes(n) ? "Dari bulan lalu: " + label : label), el("label", { className: "tombol polos" }, "Ganti", input));
+  }));
+}
+
+let antre = Promise.resolve();
+$("#isian").addEventListener("change", () => {
+  const url = `${basis()}/isian`, isi = Object.fromEntries(new FormData($("#isian")));
+  antre = antre.then(() => api(url, { method: "PUT", json: isi })).then(async () => { data.isian = isi; gambarLangkah(); tandaiSalinan(); await muatSemua(); pesan("Tersimpan"); }, (e) => pesan(e.message, true));
+});
+$("#isian").onsubmit = (e) => e.preventDefault();
+const masihSama = () => Object.entries(data.salinan.isian).filter(([k, v]) => data.isian[k] === v).map(([k]) => k);
+function tandaiSalinan() {
+  const sama = masihSama();
+  for (const k of $("#isian").elements) k.classList.toggle("lama", sama.includes(k.name));
+}
+$("#salin").onclick = () => coba("Menyalin…", async () => {
+  await antre;
+  await api(`${basis()}/salin`, { method: "POST" });
+  await muat();
+});
+
+// ---------- dashboard semua PT ----------
+let rekap = [];
+async function muatSemua() {
+  const p = periode;
+  const hasil = p ? await json(`/api/monum/ringkasan/${p}`) : [];
+  if (p !== periode) return;
+  rekap = hasil;
+  $("#s_semua").hidden = !rekap.length;
+  const tag = (teks, kelas) => el("span", { className: `tag ${kelas}` }, teks);
+  $("#semua_isi").replaceChildren(...rekap.map((r) => el("tr", {},
+    el("td", {}, el("button", { className: "polos", disabled: !r.ada, onclick: () => coba("Memuat…", async () => {
+      pt = r.kunci;
+      gambarPt();
+      await muat();
+      $("#kerja").scrollIntoView({ behavior: "smooth" });
+    }) }, r.nama)),
+    el("td", {}, !r.ada ? tag("Tidak ada di master", "kuning") : r.file ? `${r.file} file` : tag("Belum", "")),
+    el("td", { className: "angka" }, r.file ? r.dok.toLocaleString("id-ID") : "-"),
+    el("td", {}, !r.file ? "-" : r.belum ? tag(`${r.belum} belum`, "") : tag("Selesai", "hijau"), r.tidak ? tag(`${r.tidak} tidak sesuai`, "kuning") : ""),
+    el("td", {}, !r.template ? tag("Belum ada template", "kuning") : r.terisi ? tag("Terisi", "hijau") : tag("Perlu diisi", "")))));
+}
+for (const b of document.querySelectorAll("[data-semua]"))
+  b.onclick = () => coba("Menyusun file semua perusahaan…", async () => {
+    await antre;
+    const tidak = rekap.filter((r) => r.tidak);
+    if (b.dataset.semua === "lengkap" && tidak.length && !confirm("Ada hasil TIDAK SESUAI di:\n" +
+      tidak.map((r) => `${r.nama}: ${r.tidak} dokumen`).join("\n") + "\n\nPastikan kesimpulan laporannya sudah sesuai. Lanjut unduh?")) return;
+    const lama = rekap.filter((r) => r.lama);
+    if (b.dataset.semua === "lengkap" && lama.length && !confirm("Masih ada isian atau foto bulan lalu di:\n" +
+      lama.map((r) => r.nama).join("\n") + "\n\nTetap unduh?")) return;
+    await unduh(await api(`/api/monum/semua/${periode}/${b.dataset.semua}`));
+  });
+async function unduh(r) {
+  const nama = /filename="(.+)"/.exec(r.headers.get("content-disposition"))[1];
+  const a = el("a", { href: URL.createObjectURL(await r.blob()), download: nama });
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+pilihBerkas("#master", ([f]) => coba("Membaca file master, bisa sampai satu menit…", async () => {
+  const r = await json("/api/monum/master", { method: "POST", body: form([f]) });
+  await mulai(r.periode);
+  pesan(r.peringatan.length ? r.peringatan.join("\n") : "File master terbaca", r.peringatan.length > 0);
+}));
+pilihBerkas("#it", (files) => coba("Membaca file IT…", async () => {
+  const r = await json(`${basis()}/it`, { method: "POST", body: form(files) });
+  await muat();
+  antreanFormat = r.periksa;
+  catatan = r.pesan;
+  await formatBerikut();
+}));
+// ---------- pemeriksaan format IT ----------
+let antreanFormat = [], catatan = [], f = null;
+const NAMA_BIDANG = { jenis: "Jenis dokumen", nopen: "Nomor pendaftaran", tgl: "Tanggal pendaftaran",
+  uraian: "Uraian barang", uraian2: "Uraian tambahan (opsional)", jumlah: "Jumlah", satuan: "Satuan" };
+const DAFTAR_JENIS = ["1.6", "2.3", "2.5", "2.6.1", "2.6.2", "2.7 IN", "2.7 OUT", "2.8", "3.0", "3.3", "4.0", "4.1", "P3BET"];
+
+async function formatBerikut() {
+  f = antreanFormat.shift();
+  if (!f) {
+    $("#format").close();
+    await muat();
+    if (data.berkas.length) bukaTab("verifikasi");
+    pesan(catatan.length ? catatan.join("\n") : "File IT terbaca", catatan.length > 0);
+    return;
+  }
+  gambarFormat(await cobaFormat(f.peta));
+  if (!$("#format").open) $("#format").showModal();
+}
+const cobaFormat = (peta, simpan) => json(`${basis()}/format/${f.token}`, { method: "POST", json: { peta, simpan } });
+function gambarFormat(r) {
+  f = r;
+  $("#f_judul").textContent = `Periksa format: ${r.nama}`;
+  $("#f_kepala").value = r.peta.kepala + 1;
+  $("#f_tinggi").value = r.peta.tinggi;
+  $("#f_turun").checked = r.peta.isi_turun;
+  $("#f_angka").value = r.peta.angka;
+  $("#f_atas").replaceChildren(...r.atas.map((t) => el("li", {}, t || "(kosong)")));
+  const pilihan = () => [el("option", { value: "" }, "— tidak ada —"), ...r.kolom.map((k, i) =>
+    el("option", { value: i }, `${k.judul || "Kolom " + (i + 1)}${k.contoh ? "  (" + k.contoh + ")" : ""}`))];
+  const kotak = Object.entries(NAMA_BIDANG).map(([b, nama]) => {
+    const s = el("select", {}, ...pilihan());
+    s.value = r.peta.kolom[b] ?? "";
+    s.onchange = () => ubahFormat((p) => { if (s.value === "") delete p.kolom[b]; else p.kolom[b] = +s.value; });
+    return el("label", { className: "f" }, el("span", {}, nama), s);
+  });
+  if (r.peta.kolom.jenis === undefined) {
+    const s = el("select", {}, el("option", { value: "" }, "— pilih —"), ...DAFTAR_JENIS.map((j) => el("option", { value: j }, j === "P3BET" ? j : `BC ${j}`)));
+    s.value = r.peta.jenis_tetap;
+    s.onchange = () => ubahFormat((p) => (p.jenis_tetap = s.value));
+    kotak.splice(1, 0, el("label", { className: "f merah" }, el("span", {}, "Jenis untuk seluruh file"), s));
+  }
+  $("#f_kolom").replaceChildren(...kotak);
+  $("#f_hasil").textContent = r.galat || `${r.total} baris terbaca (${r.jenis.join(", ") || "tidak ada"})` +
+    (r.lewat ? `, ${r.lewat} baris dilewati` : "");
+  $("#f_contoh").replaceChildren(...r.contoh.map((b) => el("tr", {}, ...[b[0], b[1], b[2], b[3] || b[4], b[5].toLocaleString("id-ID"), b[6]]
+    .map((v, i) => el("td", { className: i === 4 ? "angka" : "" }, String(v))))));
+  $("#f_simpan").disabled = !r.total;
+}
+function ubahFormat(ubah) {
+  const peta = structuredClone(f.peta);
+  ubah(peta);
+  coba("Membaca ulang…", async () => gambarFormat(await cobaFormat(peta)));
+}
+$("#f_kepala").onchange = (e) => ubahFormat((p) => (p.kepala = e.target.value - 1));
+$("#f_tinggi").onchange = (e) => ubahFormat((p) => (p.tinggi = +e.target.value));
+$("#f_turun").onchange = (e) => ubahFormat((p) => (p.isi_turun = e.target.checked));
+$("#f_angka").onchange = (e) => ubahFormat((p) => (p.angka = e.target.value));
+$("#f_simpan").onclick = () => coba("Menyimpan…", async () => {
+  const r = await cobaFormat(f.peta, true);
+  if (r.pesan) catatan.push(r.pesan);
+  await formatBerikut();
+});
+$("#f_lewati").onclick = () => coba("Memuat…", async () => { catatan.push(`${f.nama}: dilewati`); await formatBerikut(); });
+$("#format").addEventListener("cancel", (e) => e.preventDefault());
+$("#lupa").onclick = () => confirm("Lupakan semua format IT? Upload berikutnya akan diperiksa lagi.") && coba("Menghapus…", async () => {
+  await api("/api/monum/format", { method: "DELETE" });
+  pesan("Format IT dilupakan");
+});
+
+pilihBerkas("#jawaban", ([file]) => coba("Membaca jawaban…", async () => {
+  const r = await json(`${basis()}/jawaban`, { method: "POST", body: form([file]) });
+  await muat();
+  pesan(`${r.masuk} penjelasan masuk` + (r.asing ? `, ${r.asing} baris tidak cocok dengan data ini` : ""), r.asing > 0);
+}));
+pilihBerkas("#template", ([f]) => coba("Menyimpan template…", async () => {
+  if (data.template && !confirm("Ganti template lama? Foto pengganti yang sudah diunggah akan dikosongkan.")) return;
+  await api(`/api/monum/template/${pt}`, { method: "PUT", body: form([f]) });
+  await muat();
+}));
+pilihBerkas("#pulihkan", ([f]) => coba("Memulihkan…", async () => {
+  if (!confirm("Data yang sama di komputer ini akan ditimpa dengan isi cadangan. Lanjutkan?")) return;
+  await api("/api/monum/cadangan", { method: "POST", body: form([f]) });
+  location.reload();
+}));
+$("#periode").onchange = (e) => coba("Memuat…", () => mulai(e.target.value));
+$("#tambah").onclick = () => coba("Menyimpan…", async () => {
+  const p = semua.find((x) => x.nama === $("#cari").value);
+  if (!p) throw new Error("Pilih nama dari daftar saran");
+  if (!diawasi.includes(p.kunci)) diawasi.push(p.kunci);
+  await api("/api/monum/diawasi", { method: "PUT", json: diawasi });
+  pt = p.kunci;
+  $("#cari").value = "";
+  gambarPt();
+  await muat();
+});
+$("#lepas").onclick = () => coba("Menyimpan…", async () => {
+  diawasi = diawasi.filter((k) => k !== pt);
+  await api("/api/monum/diawasi", { method: "PUT", json: diawasi });
+  pt = "";
+  gambarPt();
+  await muat();
+});
+$("#acak").onclick = () => confirm("Pilih sampel baru secara acak?") && coba("Mengacak…", async () => {
+  await api(`${basis()}/acak`, { method: "POST" });
+  await muat();
+});
+for (const jenis of ["padanan", "konfirmasi", "lengkap", "ujipetik"])
+  $(`#x_${jenis}`).onclick = () => coba("Menyusun file…", async () => {
+    await antre;
+    const tidak = data.dok.filter((d) => d.keputusan?.hasil === "tidak");
+    if ((jenis === "lengkap" || jenis === "ujipetik") && tidak.length && !confirm(
+      `Ada ${tidak.length} dokumen dengan hasil verifikasi TIDAK SESUAI:\n` +
+      tidak.slice(0, 15).map((d) => `${d.jenis} ${d.nopen}`).join("\n") + (tidak.length > 15 ? "\n…" : "") +
+      "\n\nSampel acak bisa saja tidak memuatnya. Pastikan poin 8 dan kesimpulan laporan sudah sesuai. Lanjut unduh?")) return;
+    if (jenis === "lengkap" && (masihSama().length || data.salinan.foto.length) && !confirm(
+      `Masih ada ${masihSama().length} isian dan ${data.salinan.foto.length} foto yang sama dengan bulan lalu. Tetap unduh?`)) return;
+    await unduh(await api(`${basis()}/ekspor/${jenis}`));
+  });
+
+(async () => {
+  const p = (await json("/api/info")).pejabat;
+  for (const k of ["nama", "jabatan"]) {
+    $(`#p_${k}`).value = p[k] || "";
+    $(`#p_${k}`).onchange = () => api("/api/pengaturan", { method: "PUT", json: { nama: $("#p_nama").value, jabatan: $("#p_jabatan").value } });
+  }
+  await coba("Memuat…", () => mulai());
+})().catch((e) => pesan(e.message, true));

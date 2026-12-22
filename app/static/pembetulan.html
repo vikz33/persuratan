@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pembetulan - Persuratan</title><link rel="stylesheet" href="gaya.css">
+</head>
+<body class="dua">
+<header>
+  <a class="pulang" href="/">Beranda</a><h1>Pembetulan</h1>
+  <select id="riwayat"><option value="">Riwayat berkas…</option></select>
+  <label class="tombol">Unggah surat (PDF)<input id="unggah" type="file" accept="application/pdf" hidden></label>
+  <span id="status"></span>
+  <span class="kanan">
+    <input id="p_nama" placeholder="Nama pemeriksa"><input id="p_jabatan" placeholder="Jabatan">
+    <button id="hapus" class="polos" disabled>Hapus berkas</button>
+    <button id="unduh" disabled>Unduh Word</button>
+  </span>
+</header>
+<main>
+  <section id="pdf"><p class="kosong">Unggah surat permohonan untuk mulai.<br>Klik satu kolom di kanan, lalu klik kata atau tarik kotak di surat untuk mengisinya.</p></section>
+  <form id="form" hidden></form>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
