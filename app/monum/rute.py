@@ -388,7 +388,7 @@ def ringkasan(periode: str):
     for pt in muat(M / "diawasi.json", []):
         w = kerja(periode, pt)
         r = {"kunci": pt, "nama": daftar.get(pt, {}).get("nama", pt), "ada": pt in daftar, "file": 0,
-             "dok": 0, "belum": 0, "tidak": 0, "template": (M / "template" / f"{pt}.docx").exists(),
+             "dok": 0, "belum": 0, "tidak": 0, "hold": 0, "template": (M / "template" / f"{pt}.docx").exists(),
              "terisi": bool(muat(w / "isian.json", {}).get("pelaksanaan"))}
         salin, isian = muat(w / "salin.json", {"isian": {}, "foto": []}), muat(w / "isian.json", {})
         r["lama"] = len(salin["foto"]) + sum(isian.get(k) == v for k, v in salin["isian"].items())
@@ -397,6 +397,7 @@ def ringkasan(periode: str):
             _, dok, ringkas, keputusan, _ = hitung(periode, pt)
             r["dok"] = sum(x["populasi"] for x in ringkas)
             r["belum"] = sum(len(x["wajib"]) for x in ringkas)
+            r["hold"] = sum(keputusan.get(d["kunci"], {}).get("hasil") == "hold" for d in dok)
             r["tidak"] = sum(keputusan.get(d["kunci"], {}).get("hasil") == "tidak" for d in dok)
         hasil.append(r)
     return hasil

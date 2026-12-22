@@ -123,13 +123,19 @@
   <div class="gulir" id="k_rincian"></div>
   <p id="k_penjelasan" hidden></p>
   <input type="text" id="k_alasan" placeholder="Keterangan konfirmasi / hasil verifikasi">
-  <div class="deret">
-    <button data-h="konfirmasi" class="polos">Sudah dikonfirmasi</button>
-    <button data-h="sesuai">Verifikasi: sesuai</button><button data-h="catatan" class="polos">Verifikasi: dengan catatan</button>
-    <button data-h="tidak" class="polos">Verifikasi: tidak sesuai</button>
-    <button data-h="batal" class="polos">Dokumen batal</button>
-    <span class="kanan"><button data-h="" class="polos">Hapus status</button><button id="k_tutup" class="polos">Tutup</button></span>
+  <p class="redup label-putus">Keputusan verifikasi</p>
+  <div class="putusan">
+    <button data-h="sesuai" class="p-hijau">✓ Sesuai</button>
+    <button data-h="catatan" class="p-hijau">✎ Sesuai dengan catatan</button>
+    <button data-h="tidak" class="p-merah">✕ Tidak sesuai</button>
   </div>
+  <p class="redup label-putus">Status lain</p>
+  <div class="putusan">
+    <button data-h="konfirmasi" class="p-biru">✉ Sudah dikonfirmasi</button>
+    <button data-h="hold" class="p-kuning">◷ Hold</button>
+    <button data-h="batal" class="p-abu">∅ Dokumen batal</button>
+  </div>
+  <div class="kaki"><button data-h="" class="polos">Hapus status</button><button id="k_tutup" class="polos">Tutup</button></div>
 </dialog>
 <dialog id="format">
   <h2 id="f_judul"></h2>

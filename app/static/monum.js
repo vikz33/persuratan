@@ -118,7 +118,8 @@ async function muat() {
   const jenis = $("#saring").value;
   $("#saring").replaceChildren(el("option", { value: "" }, "Semua"),
     el("option", { value: "belum" }, "Belum diverifikasi"),
-    ...[...new Set(data.dok.flatMap((d) => d.masalah.length ? d.masalah : ["Uraian berbeda"]))].map((m) => el("option", { value: m }, m)));
+    ...Object.entries(NAMA_HASIL).map(([v, t]) => el("option", { value: `status:${v}` }, `Status: ${t}`)),
+    ...[...new Set(data.dok.flatMap((d) => d.masalah.length ? d.masalah : ["Cek uraian"]))].map((m) => el("option", { value: m }, m)));
   $("#saring").value = [...$("#saring").options].some((o) => o.value === jenis) ? jenis : "";
   gambarDaftar();
   $("#st_template").textContent = data.template ? "Template tersimpan di komputer ini." : "Belum ada template untuk perusahaan ini.";
@@ -163,16 +164,17 @@ function gambarRingkas() {
   $("#x_ujipetik").disabled = !data.berkas.length || n > 0;
 }
 
-const NAMA_HASIL = { konfirmasi: "Menunggu verifikasi", sesuai: "Sesuai", catatan: "Sesuai dengan catatan", tidak: "Tidak sesuai", batal: "Batal" };
+const NAMA_HASIL = { konfirmasi: "Menunggu verifikasi", sesuai: "Sesuai", catatan: "Sesuai dengan catatan", tidak: "Tidak sesuai", hold: "Hold", batal: "Batal" };
+const WARNA_HASIL = { hold: "kuning", tidak: "" }; // kosong = merah
 function tampil() {
   const s = $("#saring").value, c = $("#nomor").value.trim();
-  return data.dok.filter((d) => d.nopen.includes(c)).filter((d) => !s || (s === "belum" ? d.wajib : (d.masalah.length ? d.masalah : ["Uraian berbeda"]).includes(s)));
+  return data.dok.filter((d) => d.nopen.includes(c)).filter((d) => !s || (s === "belum" ? d.wajib : s.startsWith("status:") ? d.keputusan?.hasil === s.slice(7) : (d.masalah.length ? d.masalah : ["Cek uraian"]).includes(s)));
 }
 // Tiap dokumen masuk satu kelompok: temuan terberat menurut urutan ini.
 const KELOMPOK = ["Tidak ada di IT Inventory", "Tidak ada di CEISA", "Jumlah atau satuan berbeda", "Selisih 1000x (cek titik ribuan)",
-  "Tanggal berbeda", "Status CEISA: pembatalan", "Verifikasi dengan catatan", "Uraian berbeda"];
-const kelompok = (d) => d.keputusan?.hasil === "catatan" ? "Verifikasi dengan catatan" : KELOMPOK.find((m) => d.masalah.includes(m)) || "Uraian berbeda";
-const terbuka = new Set(KELOMPOK.slice(0, -1)); // uraian berbeda biasanya tidak masalah: tertutup dulu
+  "Tanggal berbeda", "Status CEISA: pembatalan", "Verifikasi dengan catatan", "Hold", "Cek uraian"];
+const kelompok = (d) => d.keputusan?.hasil === "hold" ? "Hold" : d.keputusan?.hasil === "catatan" ? "Verifikasi dengan catatan" : KELOMPOK.find((m) => d.masalah.includes(m)) || "Cek uraian";
+const terbuka = new Set(); // semua kelompok tertutup dulu
 const dicari = () => $("#saring").value || $("#nomor").value.trim();
 const kelihatan = () => tampil().filter((d) => dicari() || terbuka.has(kelompok(d)));
 function baris(d) {
@@ -180,8 +182,8 @@ function baris(d) {
   cek.onchange = () => { terpilih[cek.checked ? "add" : "delete"](d.kunci); gambarDaftar(); };
   const k = d.keputusan;
   return el("tr", {}, el("td", {}, cek), el("td", {}, d.jenis), el("td", {}, d.nopen),
-    el("td", {}, ...(d.masalah.length ? d.masalah.map((m) => el("span", { className: "tag" }, m)) : [el("span", { className: "tag kuning" }, "Uraian berbeda")])),
-    el("td", {}, k ? el("span", { className: "tag hijau" }, NAMA_HASIL[k.hasil]) : "", k?.alasan || k?.penjelasan || ""),
+    el("td", {}, ...(d.masalah.length ? d.masalah.map((m) => el("span", { className: "tag" }, m)) : [["sesuai", "catatan", "tidak"].includes(k?.hasil) ? el("span", { className: "redup" }, "Uraian sudah diperiksa") : el("span", { className: "tag kuning" }, "Cek uraian")])),
+    el("td", {}, k ? el("span", { className: `tag ${WARNA_HASIL[k.hasil] ?? "hijau"}` }, NAMA_HASIL[k.hasil]) : "", k?.alasan || k?.penjelasan || ""),
     el("td", {}, el("button", { className: "polos", onclick: () => buka([d]) }, "Lihat")));
 }
 function gambarDaftar() {
@@ -250,7 +252,7 @@ function buka(docs) {
   $("#k_judul").textContent = satu ? `${satu.jenis} nomor ${satu.nopen}` : `${docs.length} dokumen sekaligus`;
   const tabel = el("table", { className: "rinci" }, el("tr", {}, ...(satu ? ["Uraian CEISA", "Jumlah", "Uraian IT", "Jumlah"] : ["Jenis", "Nomor", "Masalah"]).map((h) => el("th", {}, h))));
   if (satu) isiRincian(tabel, satu.baris);
-  else for (const d of docs) tabel.append(el("tr", {}, el("td", {}, d.jenis), el("td", {}, d.nopen), el("td", {}, d.masalah.join(", ") || "Uraian berbeda")));
+  else for (const d of docs) tabel.append(el("tr", {}, el("td", {}, d.jenis), el("td", {}, d.nopen), el("td", {}, d.masalah.join(", ") || "Cek uraian")));
   $("#k_rincian").replaceChildren(
     satu ? el("p", {}, `Tanggal CEISA: ${satu.tgl_c || "tidak ada"} · Tanggal IT: ${satu.tgl_i || "tidak ada"}`) : "", tabel);
   const jelas = satu?.keputusan?.penjelasan;
@@ -323,7 +325,8 @@ async function muatSemua() {
     }) }, r.nama)),
     el("td", {}, !r.ada ? tag("Tidak ada di master", "kuning") : r.file ? `${r.file} file` : tag("Belum", "")),
     el("td", { className: "angka" }, r.file ? r.dok.toLocaleString("id-ID") : "-"),
-    el("td", {}, !r.file ? "-" : r.belum ? tag(`${r.belum} belum`, "") : tag("Selesai", "hijau"), r.tidak ? tag(`${r.tidak} tidak sesuai`, "kuning") : ""),
+    el("td", {}, !r.file ? "-" : r.belum ? tag(`${r.belum} belum`, "") : tag("Selesai", "hijau"), r.tidak ? tag(`${r.tidak} tidak sesuai`, "kuning") : "",
+      r.hold ? tag(`${r.hold} hold`, "kuning") : ""),
     el("td", {}, !r.template ? tag("Belum ada template", "kuning") : r.terisi ? tag("Terisi", "hijau") : tag("Perlu diisi", "")))));
 }
 for (const b of document.querySelectorAll("[data-semua]"))
@@ -332,6 +335,9 @@ for (const b of document.querySelectorAll("[data-semua]"))
     const tidak = rekap.filter((r) => r.tidak);
     if (b.dataset.semua === "lengkap" && tidak.length && !confirm("Ada hasil TIDAK SESUAI di:\n" +
       tidak.map((r) => `${r.nama}: ${r.tidak} dokumen`).join("\n") + "\n\nPastikan kesimpulan laporannya sudah sesuai. Lanjut unduh?")) return;
+    const tahan = rekap.filter((r) => r.hold);
+    if (b.dataset.semua === "lengkap" && tahan.length && !confirm("Masih ada dokumen HOLD (tertulis Hold di laporan):\n" +
+      tahan.map((r) => `${r.nama}: ${r.hold} dokumen`).join("\n") + "\n\nTetap unduh?")) return;
     const lama = rekap.filter((r) => r.lama);
     if (b.dataset.semua === "lengkap" && lama.length && !confirm("Masih ada isian atau foto bulan lalu di:\n" +
       lama.map((r) => r.nama).join("\n") + "\n\nTetap unduh?")) return;
@@ -480,6 +486,9 @@ for (const jenis of ["padanan", "konfirmasi", "lengkap", "ujipetik"])
       `Ada ${tidak.length} dokumen dengan hasil verifikasi TIDAK SESUAI:\n` +
       tidak.slice(0, 15).map((d) => `${d.jenis} ${d.nopen}`).join("\n") + (tidak.length > 15 ? "\n…" : "") +
       "\n\nSampel acak bisa saja tidak memuatnya. Pastikan poin 8 dan kesimpulan laporan sudah sesuai. Lanjut unduh?")) return;
+    const tahan = data.dok.filter((d) => d.keputusan?.hasil === "hold").length;
+    if ((jenis === "lengkap" || jenis === "ujipetik") && tahan && !confirm(
+      `Masih ada ${tahan} dokumen HOLD. Di laporan tertulis "Hold", bukan sesuai atau tidak. Tetap unduh?`)) return;
     if (jenis === "lengkap" && (masihSama().length || data.salinan.foto.length) && !confirm(
       `Masih ada ${masihSama().length} isian dan ${data.salinan.foto.length} foto yang sama dengan bulan lalu. Tetap unduh?`)) return;
     await unduh(await api(`${basis()}/ekspor/${jenis}`));

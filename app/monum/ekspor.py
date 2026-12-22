@@ -25,7 +25,7 @@ CATATAN = [
 ]
 HASIL = {"konfirmasi": "Sudah dikonfirmasi, menunggu verifikasi", "sesuai": "Terverifikasi sesuai",
          "catatan": "Terverifikasi dengan catatan",
-         "tidak": "Tidak sesuai", "batal": "Dokumen batal"}
+         "tidak": "Tidak sesuai", "hold": "Hold (belum diputuskan)", "batal": "Dokumen batal"}
 
 
 def tgl(s):
@@ -63,7 +63,7 @@ def excel(dok, ringkas, keputusan):
             c.fill, c.font = hijau, Font(bold=True)
         for d in (d for d in dok if d["jenis"] == r["jenis"]):
             k = keputusan.get(d["kunci"], {})
-            status = "; ".join(d["masalah"]) or ("Uraian berbeda" if d["ragu"] else "Cocok")
+            status = "; ".join(d["masalah"]) or ("Cek uraian" if d["ragu"] and k.get("hasil") not in ("sesuai", "catatan", "tidak") else "Cocok" if k.get("hasil") != "tidak" else "Tidak sesuai")
             mulai = True
             for b in d["baris"]:
                 for n in range(max(len(b["c"]), len(b["i"]), 1)):
@@ -84,8 +84,10 @@ def excel(dok, ringkas, keputusan):
                         warnai = [(1, 5, merah)]
                     elif d["masalah"]:
                         warnai = [(10, 11, merah)]
-                    elif d["ragu"] and i and not i[3]:
+                    elif d["ragu"] and i and not i[3] and k.get("hasil") not in ("sesuai", "catatan"):
                         warnai = [(6, 7, kuning), (10, 11, kuning)]
+                    if k.get("hasil") == "hold":
+                        warnai = [(10, 13, kuning)]
                     if k.get("hasil") == "batal":
                         warnai = [(0, len(kepala), abu)]
                     for a, z, f in warnai:
@@ -136,7 +138,7 @@ def daftar_konfirmasi(nama_pt, periode, dok, keputusan):
     jumlah = 0
     for d in dok:
         k = keputusan.get(d["kunci"], {})
-        if not d["masalah"] or k.get("hasil") not in (None, "konfirmasi"):
+        if not d["masalah"] or k.get("hasil") not in (None, "konfirmasi", "hold"):
             continue
         barang = {s: "\n".join(f"{x[0]} = {angka_id(x[1])} {x[2]}" for b in d["baris"] for x in b[s])[:32000] for s in "ci"}
         ws.append([nama_jenis(d["jenis"]), d["nopen"], tgl(d["tgl_c"]), tgl(d["tgl_i"]), "; ".join(d["masalah"]) + selisih_satuan(d),
@@ -258,7 +260,7 @@ def baris_uji(urut, d, keputusan):
             if pertama:
                 isi[0:5] = [str(urut), d["nopen"] if d["ada_c"] else "", tgl(d["tgl_c"]),
                             d["nopen"] if d["ada_i"] else "", tgl(d["tgl_i"])]
-                isi[14] = k.get("alasan") or "-"
+                isi[14] = k.get("alasan") or ("Hold, belum diputuskan" if k.get("hasil") == "hold" else "-")
             if c:
                 isi[5], isi[8], isi[11] = c[0], c[1], c[2]
             if n == 0:
@@ -267,10 +269,14 @@ def baris_uji(urut, d, keputusan):
             ok = k.get("hasil") in ("sesuai", "catatan")  # catatannya tampil di Keterangan
             if i:
                 isi[6], isi[9], isi[12] = i[0], i[1], i[2]
-                isi[7] = "Sesuai" if ok or b["c"] else "Tidak"
+                # Dokumen yang hanya beda uraian tetapi diputuskan petugas tidak sesuai harus tertulis "Tidak".
+                ditolak = k.get("hasil") == "tidak" and not d["masalah"] and not i[3]
+                isi[7] = "Sesuai" if ok or (b["c"] and not ditolak) else "Tidak"
                 isi[13] = "Sesuai" if ok or (not b["selisih"] and b["c"]) else "Tidak"
             elif c:
                 isi[7] = isi[13] = "Sesuai" if ok else "Tidak"
+            if k.get("hasil") == "hold" and (i or c):  # belum diputuskan: jangan tertulis sesuai/tidak
+                isi[7] = isi[13] = "Hold"
             yield isi
             pertama = False
 

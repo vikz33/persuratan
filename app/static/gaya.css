@@ -117,3 +117,14 @@ table.rinci tr.judul td{font-weight:700;padding-top:16px}
 tr.kelompok td{background:#eef1f6}
 button.lipat{background:none;border:0;color:inherit;font-weight:700;padding:2px 8px 2px 0;cursor:pointer}
 button.lipat:disabled{opacity:1;cursor:default}
+
+/* tombol keputusan di dialog verifikasi */
+.label-putus{margin:10px 0 6px;font-size:12px}
+.putusan{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.putusan button.p-hijau{background:#e7f4ea;border-color:#8cc79c;color:#1b6431}
+.putusan button.p-merah{background:#fdecec;border-color:#eaa3a3;color:#a52222}
+.putusan button.p-biru{background:#e8f1fd;border-color:#9ec2f2;color:#1456a8}
+.putusan button.p-kuning{background:#fdf3d8;border-color:#e6c261;color:#7a5600}
+.putusan button.p-abu{background:#eef0f4;border-color:#c9d1dd;color:#47536a}
+.kaki{display:flex;justify-content:space-between;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--garis)}
+@media (max-width:560px){.putusan{grid-template-columns:1fr}}
