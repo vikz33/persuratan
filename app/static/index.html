@@ -2,34 +2,36 @@
 <html lang="id">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Persuratan</title><link rel="stylesheet" href="gaya.css?v=2"><script src="tema.js"></script>
+<title>Persuratan</title><link rel="stylesheet" href="gaya.css?v=4"><script src="tema.js"></script>
 </head>
-<body class="beranda">
+<body>
+<header><h1>Beranda</h1><span class="kanan"></span></header>
 <main class="menu">
-  <h1>Persuratan</h1>
-  <p>Pilih pekerjaan</p>
+  <h2>Persuratan</h2>
+  <p class="redup">Pilih pekerjaan</p>
   <div class="kartu-grid">
-    <a class="kartu biru" href="pembetulan.html">
+    <a class="kartu" href="pembetulan.html">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6v18h12V7z M14 3v4h4 M9 15l5-5 2 2-5 5H9z"/></svg>
       <strong>Pembetulan</strong>
       <span>Lembar analisis dari surat permohonan</span>
-      <em>Buka →</em>
+      <em data-ikon="kanan">Buka</em>
     </a>
-    <a class="kartu emas" href="monum.html">
+    <a class="kartu" href="monum.html">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z M8 16v-4 M12 16V8 M16 16v-6"/></svg>
       <strong>Monum</strong>
       <span>Monitoring umum dan uji petik bulanan</span>
-      <em>Buka →</em>
+      <em data-ikon="kanan">Buka</em>
     </a>
   </div>
   <footer class="kaki">
     <span id="versi"></span>
-    <button id="cek" type="button">Cek update</button>
-    <a id="masukan" class="tombol" target="_blank" rel="noopener noreferrer" hidden>Laporan / masukan</a>
-    <label class="tombol" id="impor">Impor template Pembetulan<input type="file" accept=".docx" class="sembunyi"></label>
+    <button class="polos" id="cek" data-ikon="segar" type="button">Cek update</button>
+    <a id="masukan" data-ikon="pesan" class="tombol polos" target="_blank" rel="noopener noreferrer" hidden>Laporan / masukan</a>
+    <label class="tombol polos" id="impor" data-ikon="unggah">Impor template Pembetulan<input type="file" accept=".docx" class="sembunyi"></label>
+    <button class="polos" id="matikan" data-ikon="daya" type="button">Tutup aplikasi</button>
   </footer>
   <p id="status" role="status"></p>
 </main>
-<script src="beranda.js"></script>
+<script src="beranda.js?v=4"></script>
 </body>
 </html>

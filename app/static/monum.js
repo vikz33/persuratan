@@ -20,6 +20,7 @@ const json = async (url, opsi) => (await api(url, opsi)).json();
 let jeda, tab = "";
 function pesan(t, gagal) {
   const p = $("#pesan");
+  (document.querySelector("dialog[open]") || document.body).append(p);
   clearTimeout(jeda);
   p.textContent = t;
   p.className = gagal ? "gagal" : "";
@@ -33,7 +34,7 @@ async function coba(teks, f) {
   $("#sibuk").hidden = !!document.querySelector("dialog[open]");
   try { await f(); }
   catch (e) { pesan(e.message, true); }
-  finally { $("#sibuk").hidden = true; }
+  finally { if ($("#sibuk")) $("#sibuk").hidden = true; }
 }
 function bukaTab(nama) {
   tab = nama;
@@ -199,7 +200,7 @@ function gambarDaftar() {
     const belum = docs.filter((d) => d.wajib).length;
     const judul = el("button", { type: "button", className: "lipat", disabled: !!dicari(), ariaExpanded: String(tampak),
       onclick: () => { terbuka[terbuka.has(nama) ? "delete" : "add"](nama); gambarDaftar(); } },
-      `${tampak ? "▾" : "▸"} ${nama} (${docs.length})`);
+      `${nama} (${docs.length})`);
     isi.append(el("tr", { className: "kelompok" }, el("td", {}, cek), el("td", { colSpan: 5 }, judul,
       belum ? el("span", { className: "tag" }, `${belum} belum diverifikasi`) : "")));
     if (tampak) isi.append(...docs.map(baris));
@@ -260,18 +261,53 @@ function buka(docs) {
   $("#k_penjelasan").textContent = jelas ? `Penjelasan perusahaan: ${jelas}` : "";
   $("#k_alasan").value = satu?.keputusan?.alasan || "";
   $("#k_alasan").placeholder = "Keterangan konfirmasi / hasil verifikasi";
-  $("#kotak").showModal();
+  const urut = urutan(), i = satu ? urut.findIndex((d) => d.kunci === satu.kunci) : -1;
+  $("#k_posisi").textContent = i < 0 ? "" : `${i + 1} dari ${urut.length}`;
+  $("#k_mundur").hidden = $("#k_maju").hidden = i < 0;
+  $("#k_mundur").disabled = i <= 0;
+  $("#k_maju").disabled = i >= urut.length - 1;
+  if (!$("#kotak").open) $("#kotak").showModal();
+  $("#kotak").focus(); // supaya tombol angka tidak masuk ke kotak keterangan
+  $("#k_rincian").scrollTop = 0;
 }
+const urutan = () => KELOMPOK.flatMap((n) => tampil().filter((d) => kelompok(d) === n));
+function geser(arah) {
+  const urut = urutan(), d = urut[urut.findIndex((x) => x.kunci === dibuka[0]) + arah];
+  if (dibuka.length === 1 && d) buka([d]);
+}
+$("#k_mundur").onclick = () => geser(-1);
+$("#k_maju").onclick = () => geser(1);
+try { $("#k_lanjut").checked = localStorage.getItem("lanjut") !== "0"; } catch { $("#k_lanjut").checked = true; }
+$("#k_lanjut").onchange = (e) => { try { localStorage.setItem("lanjut", e.target.checked ? "1" : "0"); } catch {} };
+$("#kotak").addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.altKey || e.metaKey || e.repeat || dibuka.length !== 1 || e.target.matches("input[type=text]")) return;
+  const hasil = { 1: "sesuai", 2: "catatan", 3: "tidak", 4: "konfirmasi", 5: "hold", 6: "batal" }[e.key];
+  if (hasil) { e.preventDefault(); $(`#kotak [data-h="${hasil}"]`).click(); }
+  else if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); geser(e.key === "ArrowLeft" ? -1 : 1); }
+});
+let menyimpan = false;
 for (const b of document.querySelectorAll("#kotak [data-h]"))
-  b.onclick = () => coba("Menyimpan…", async () => {
+  b.onclick = () => {
+    if (menyimpan) return; // cegah klik ganda mengenai dokumen berikutnya
     if (b.dataset.h === "catatan" && !$("#k_alasan").value.trim()) {
-      $("#k_alasan").placeholder = "Wajib: tulis catatannya di sini";
+      $("#k_alasan").placeholder = "Wajib: tulis catatannya di sini, lalu klik tombol ini lagi";
       return $("#k_alasan").focus();
     }
-    await api(`${basis()}/keputusan`, { method: "PUT", json: { kunci: dibuka, hasil: b.dataset.h, alasan: $("#k_alasan").value } });
-    $("#kotak").close();
-    await muat();
-  });
+    menyimpan = true;
+    coba("Menyimpan…", async () => {
+      const lanjut = dibuka.length === 1 && b.dataset.h && $("#k_lanjut").checked;
+      const urut = lanjut ? urutan().map((d) => d.kunci) : [], i = urut.indexOf(dibuka[0]);
+      await api(`${basis()}/keputusan`, { method: "PUT", json: { kunci: dibuka, hasil: b.dataset.h, alasan: $("#k_alasan").value } });
+      await muat();
+      if (!lanjut || !$("#kotak").open) return $("#kotak").close();
+      // Berikutnya yang belum diverifikasi: setelah posisi tadi, lalu dari awal.
+      const sisa = [...urut.slice(i + 1), ...urut.slice(0, i)];
+      const berikut = sisa.map((k) => data.dok.find((d) => d.kunci === k)).find((d) => d?.wajib && d.keputusan?.hasil !== "konfirmasi");
+      if (berikut) return buka([berikut]);
+      $("#kotak").close();
+      pesan("Tidak ada lagi dokumen yang menunggu di daftar ini");
+    }).finally(() => (menyimpan = false));
+  };
 $("#k_tutup").onclick = () => $("#kotak").close();
 $("#konfirmasi").onclick = () => buka(data.dok.filter((d) => terpilih.has(d.kunci)));
 $("#saring").onchange = $("#nomor").oninput = () => { terpilih.clear(); $("#pilih_semua").checked = false; gambarDaftar(); };
@@ -466,12 +502,12 @@ $("#lepas").onclick = () => coba("Menyimpan…", async () => {
 });
 $("#hapus_data").onclick = () => {
   const nama = semua.find((x) => x.kunci === pt)?.nama || pt;
-  if (!confirm(`Hapus data ${nama} untuk ${namaBulan(periode)}?\n\nFile IT, status verifikasi, isian, dan foto bulan ini akan hilang dan tidak bisa dikembalikan. Template Word tetap tersimpan.`)) return;
+  if (!confirm(`Hapus data ${nama} untuk ${namaBulan(periode)}?\n\nFile IT, status verifikasi, isian, dan foto bulan ini dipindahkan ke tempat sampah (bisa dipulihkan selama 30 hari). Template Word tetap tersimpan.`)) return;
   coba("Menghapus…", async () => {
     await antre;
     await api(basis(), { method: "DELETE" });
     await muat();
-    pesan(`Data ${nama} bulan ${namaBulan(periode)} dihapus`);
+    pesan(`Data ${nama} bulan ${namaBulan(periode)} dipindah ke tempat sampah (Pengaturan)`);
   });
 };
 $("#acak").onclick = () => confirm("Pilih sampel baru secara acak?") && coba("Mengacak…", async () => {
@@ -493,6 +529,68 @@ for (const jenis of ["padanan", "konfirmasi", "lengkap", "ujipetik"])
       `Masih ada ${masihSama().length} isian dan ${data.salinan.foto.length} foto yang sama dengan bulan lalu. Tetap unduh?`)) return;
     await unduh(await api(`${basis()}/ekspor/${jenis}`));
   });
+
+// ---------- pengaturan ----------
+const waktu = (t) => new Date(t).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
+const butirDaftar = (judul, ket, ...aksi) => el("li", {}, el("div", {}, el("strong", {}, judul), el("span", { className: "redup" }, ket)), ...aksi);
+const isiDaftar = (id, butir, kosong) => $(id).replaceChildren(...(butir.length ? butir : [el("li", { className: "redup" }, kosong)]));
+const tombolKecil = (teks, f) => el("button", { type: "button", className: "polos", onclick: f }, teks);
+const ISI_PANEL = {
+  async cadangan() {
+    isiDaftar("#l_cadangan", (await json("/api/monum/otomatis")).map((c) => butirDaftar(
+      c.nama === "sebelum-pulih.zip" ? "Keadaan sebelum pemulihan terakhir" : "Cadangan otomatis",
+      `${waktu(c.waktu)} · ${(c.ukuran / 1048576).toLocaleString("id-ID", { maximumFractionDigits: 1 })} MB`,
+      tombolKecil("Pulihkan", () => confirm(`Kembalikan data ke keadaan ${waktu(c.waktu)}?\n\nData yang sama akan ditimpa. Keadaan sekarang disimpan dulu.`) &&
+        coba("Memulihkan…", async () => { await api(`/api/monum/otomatis/${c.nama}`, { method: "POST" }); location.reload(); })))),
+      "Belum ada. Cadangan pertama dibuat setelah ada data monum.");
+  },
+  async sampah() {
+    const isi = await json("/api/monum/sampah");
+    $("#kosongkan").hidden = !isi.length;
+    isiDaftar("#l_sampah", isi.map((x) => butirDaftar(x.nama, `Data ${namaBulan(x.periode)} · dihapus ${waktu(x.waktu)}`,
+      tombolKecil("Pulihkan", () => coba("Memulihkan…", async () => {
+        await api(`/api/monum/sampah/${x.id}`, { method: "POST" });
+        await ISI_PANEL.sampah();
+        await muat();
+        pesan(`Data ${x.nama} dipulihkan`);
+      })))), "Kosong.");
+  },
+  async gabung() {
+    isiDaftar("#l_gabung", (await json("/api/monum/gabung")).map((g) => butirDaftar(g.nama_asal, `digabung ke ${g.nama}`,
+      tombolKecil("Pisahkan", () => coba("Memisahkan…", async () => {
+        await api(`/api/monum/gabung/${g.asal}`, { method: "DELETE" });
+        await mulai(periode);
+        await ISI_PANEL.gabung();
+      })))), "Belum ada penggabungan manual.");
+  },
+};
+function bukaPanel(nama) {
+  for (const b of document.querySelectorAll("[data-setel]")) b.setAttribute("aria-current", b.dataset.setel === nama);
+  for (const x of document.querySelectorAll("[data-panel]")) x.hidden = x.dataset.panel !== nama;
+  if (ISI_PANEL[nama]) coba("Memuat…", ISI_PANEL[nama]);
+}
+for (const b of document.querySelectorAll("[data-setel]")) b.onclick = () => bukaPanel(b.dataset.setel);
+$("#buka_setel").onclick = () => { $("#setel").showModal(); $("#setel").focus(); bukaPanel("pejabat"); };
+$("#s_tutup").onclick = () => $("#setel").close();
+$("#kosongkan").onclick = () => confirm("Hapus permanen semua isi tempat sampah? Tidak bisa dikembalikan.") &&
+  coba("Menghapus…", async () => { await api("/api/monum/sampah", { method: "DELETE" }); await ISI_PANEL.sampah(); });
+$("#g_simpan").onclick = () => coba("Menggabungkan…", async () => {
+  const [a, k] = ["#g_asal", "#g_ke"].map((id) => semua.find((x) => x.nama === $(id).value));
+  if (!a || !k || a === k) throw new Error("Pilih dua nama berbeda dari daftar saran");
+  if (!confirm(`Gabungkan "${a.nama}" ke "${k.nama}"?`)) return;
+  await api("/api/monum/gabung", { method: "POST", json: { periode, asal: a.kunci, ke: k.kunci } });
+  diawasi = (await json("/api/monum/info")).diawasi;
+  if (pt === a.kunci) pt = k.kunci;
+  $("#g_asal").value = $("#g_ke").value = "";
+  await mulai(periode);
+  await ISI_PANEL.gabung();
+  pesan("Perusahaan digabung");
+});
+$("#matikan").onclick = () => confirm("Tutup aplikasi Persuratan?") && coba("Menutup…", async () => {
+  await antre;
+  await api("/api/tutup", { method: "POST" });
+  document.body.replaceChildren(el("p", { className: "kosong" }, "Aplikasi sudah ditutup. Tab ini boleh ditutup."));
+});
 
 (async () => {
   const p = (await json("/api/info")).pejabat;

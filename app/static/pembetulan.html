@@ -2,18 +2,18 @@
 <html lang="id">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pembetulan - Persuratan</title><link rel="stylesheet" href="gaya.css?v=2"><script src="tema.js"></script>
+<title>Pembetulan - Persuratan</title><link rel="stylesheet" href="gaya.css?v=4"><script src="tema.js"></script>
 </head>
 <body class="dua">
 <header>
-  <a class="pulang" href="/">Beranda</a><h1>Pembetulan</h1>
+  <h1>Pembetulan</h1>
   <select id="riwayat"><option value="">Riwayat berkas…</option></select>
-  <label class="tombol">Unggah surat (PDF)<input id="unggah" type="file" accept="application/pdf" hidden></label>
+  <label class="tombol" data-ikon="unggah">Unggah surat (PDF)<input id="unggah" type="file" accept="application/pdf" hidden></label>
   <span id="status"></span>
   <span class="kanan">
     <input id="p_nama" placeholder="Nama pemeriksa"><input id="p_jabatan" placeholder="Jabatan">
-    <button id="hapus" class="polos" disabled>Hapus berkas</button>
-    <button id="unduh" disabled>Unduh Word</button>
+    <button id="hapus" data-ikon="sampah" class="polos" disabled>Hapus berkas</button>
+    <button id="unduh" data-ikon="unduh" disabled>Unduh Word</button>
   </span>
 </header>
 <main>

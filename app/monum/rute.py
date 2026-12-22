@@ -49,7 +49,17 @@ def master(periode):
     p = M / "master" / f"{periode}.json.gz"
     if not p.exists():
         raise HTTPException(404, "File master periode ini belum diunggah")
-    return baca.gabung_pt(json.loads(gzip.decompress(p.read_bytes())))
+    return gabung_manual(baca.gabung_pt(json.loads(gzip.decompress(p.read_bytes()))))
+
+
+def gabung_manual(daftar):
+    """Terapkan penggabungan nama yang dipilih pengguna di Pengaturan."""
+    for asal, g in muat(M / "gabung.json", {}).items():
+        v = daftar.pop(asal, None)
+        if v:
+            t = daftar.setdefault(g["ke"], {"nama": g["nama"], "baris": []})
+            t["baris"] = t["baris"] + v["baris"]
+    return daftar
 
 
 def kerja(periode, pt):
@@ -143,15 +153,6 @@ def _periksa(token, nama_lembar, baris, peta):
             "kolom": [{"judul": l, "contoh": " / ".join(baca.teks(v)[:30] for v in format_it._contoh(baris, mulai, i, 2))}
                       for i, l in enumerate(label)],
             "atas": [" | ".join(baca.teks(x) for x in r if baca.teks(x))[:120] for r in baris[:12]]}
-
-
-@router.delete("/kerja/{periode}/{pt}")
-def hapus_data(periode: str, pt: str):
-    """Hapus file IT, status verifikasi, isian, dan foto satu PT di satu bulan. Template tetap ada."""
-    w = kerja(periode, pt)
-    if w.is_dir():
-        shutil.rmtree(w)
-    return {}
 
 
 @router.post("/kerja/{periode}/{pt}/it")
@@ -456,35 +457,3 @@ def ekspor_berkas(periode: str, pt: str, jenis: str):
         doc = ekspor.laporan(doc, nama, periode, dok, ringkas, keputusan, pejabat())
         return unduhan(ekspor.ke_bytes(doc), DOCX, f"Monum {judul} {periode}.docx")
     raise HTTPException(404)
-
-
-# ---------- cadangkan / pulihkan ----------
-BOLEH = re.compile(r"pengaturan\.json|monum/(diawasi|format)\.json|monum/template/[A-Z0-9]+\.docx|"
-                   r"monum/master/\d{4}-\d\d\.json\.gz|monum/kerja/\d{4}-\d\d/[A-Z0-9]+/"
-                   r"(it|keputusan|isian|salin)\.json|monum/kerja/\d{4}-\d\d/[A-Z0-9]+/foto/\d+\.img")
-
-
-@router.get("/cadangan")
-def cadangkan():
-    keluar = io.BytesIO()
-    with zipfile.ZipFile(keluar, "w", zipfile.ZIP_DEFLATED) as z:
-        for p in DATA.rglob("*"):
-            n = p.relative_to(DATA).as_posix()
-            if p.is_file() and BOLEH.fullmatch(n):
-                z.write(p, n)
-    return unduhan(keluar.getvalue(), "application/zip", "Cadangan Monum.zip")
-
-
-@router.post("/cadangan")
-def pulihkan(berkas: UploadFile = File(...)):
-    try:
-        z = zipfile.ZipFile(berkas.file)
-        nama = [n for n in z.namelist() if BOLEH.fullmatch(n)]
-        if not nama or sum(z.getinfo(n).file_size for n in nama) > 1024 ** 3:
-            raise ValueError
-        for n in nama:
-            (DATA / n).parent.mkdir(parents=True, exist_ok=True)
-            (DATA / n).write_bytes(z.read(n))
-    except (ValueError, zipfile.BadZipFile):
-        raise HTTPException(400, "Bukan file cadangan yang valid")
-    return {"jumlah": len(nama)}

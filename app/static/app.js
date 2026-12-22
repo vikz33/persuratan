@@ -56,10 +56,12 @@ function daftar(kunci, bidang) {
         k.placeholder = ph;
         baris.append(k);
       }
-      baris.append(el("button", { type: "button", className: "polos", title: "Hapus baris", onclick: () => { isian[kunci].splice(i, 1); gambar(); simpan(); } }, "✕"));
+      baris.append(el("button", { type: "button", className: "ikon-saja", title: "Hapus baris", ariaLabel: "Hapus baris", onclick: () => { isian[kunci].splice(i, 1); gambar(); simpan(); } }));
+      baris.lastChild.dataset.ikon = "x";
       wadah.append(baris);
     });
-    wadah.append(el("button", { type: "button", className: "polos", onclick: () => { isian[kunci].push(bidang[0][0] ? {} : ""); gambar(); } }, "+ Tambah"));
+    wadah.append(el("button", { type: "button", className: "polos", onclick: () => { isian[kunci].push(bidang[0][0] ? {} : ""); gambar(); } }, "Tambah"));
+    wadah.lastChild.dataset.ikon = "tambah";
   };
   gambar();
   return wadah;

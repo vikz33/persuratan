@@ -3,6 +3,7 @@ import json
 import os
 import re
 import shutil
+import threading
 import uuid
 import zipfile
 from datetime import datetime
@@ -14,8 +15,9 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import dokumen, ocr, online
+from .sidik import sidik
 from .ekstraktor import PEMBACA
-from .monum import rute as monum
+from .monum import arsip, rute as monum
 
 AKAR = Path(__file__).parent
 DATA = Path(os.environ.get("PERSURATAN_DATA", AKAR.parent / "data"))
@@ -42,6 +44,19 @@ async def tolak_lintas_situs(request: Request, lanjut):
 
 app.include_router(monum.router)
 app.include_router(online.router)
+arsip.mulai_rutin()
+SIDIK = sidik()  # keadaan kode saat server ini dinyalakan
+
+
+@app.get("/api/sidik")
+def sidik_server():
+    return {"sidik": SIDIK}
+
+
+@app.post("/api/tutup")
+def tutup():
+    threading.Timer(0.5, os._exit, [0]).start()
+    return {}
 
 
 def baca_json(p: Path, default):

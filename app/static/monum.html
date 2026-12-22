@@ -2,23 +2,15 @@
 <html lang="id">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Monum - Persuratan</title><link rel="stylesheet" href="gaya.css?v=2"><script src="tema.js"></script>
+<title>Monum - Persuratan</title><link rel="stylesheet" href="gaya.css?v=4"><script src="tema.js"></script>
 </head>
 <body>
 <header>
-  <a class="pulang" href="/">← Beranda</a><h1>Monum</h1>
+  <h1>Monum</h1>
   <span class="kanan">
     <label id="w_periode" hidden>Bulan data <select id="periode"></select></label>
-    <label class="tombol">Unggah master<input id="master" class="sembunyi" type="file" accept=".xlsx"></label>
-    <details class="menu-atas"><summary>Pengaturan</summary>
-      <div>
-        <label class="f"><span>Nama pejabat (tanda tangan uji petik)</span><input id="p_nama"></label>
-        <label class="f"><span>Jabatan</span><input id="p_jabatan"></label>
-        <a class="tombol polos" href="/api/monum/cadangan">Cadangkan data</a>
-        <button id="lupa" class="polos">Lupakan format IT tersimpan</button>
-        <label class="tombol polos">Pulihkan dari cadangan<input id="pulihkan" class="sembunyi" type="file" accept=".zip"></label>
-      </div>
-    </details>
+    <label class="tombol" data-ikon="unggah">Unggah master<input id="master" class="sembunyi" type="file" accept=".xlsx"></label>
+    <button id="buka_setel" class="polos" type="button" data-ikon="setel">Pengaturan</button>
   </span>
 </header>
 <div class="wadah">
@@ -32,7 +24,7 @@
     <div class="deret" style="margin-top:12px">
       <input id="cari" list="semua_pt" placeholder="Tambah perusahaan: ketik nama" style="min-width:min(340px,100%)">
       <datalist id="semua_pt"></datalist>
-      <button id="tambah" class="polos">Tambah</button><button id="lepas" class="polos" hidden>Lepas dari daftar</button><button id="hapus_data" class="polos" hidden>Hapus data bulan ini</button>
+      <button id="tambah" data-ikon="tambah" class="polos">Tambah</button><button id="lepas" class="polos" hidden>Lepas dari daftar</button><button id="hapus_data" data-ikon="sampah" class="polos" hidden>Hapus data bulan ini</button>
     </div>
   </section>
   <section class="panel" id="s_semua" hidden>
@@ -66,12 +58,12 @@
         <div class="angka-besar" id="kartu_angka"></div>
         <div id="ringkas"></div>
         <div class="deret aksi">
-          <button id="x_padanan" class="polos">Unduh padanan (Excel)</button>
-          <button id="acak" class="polos">Acak ulang sampel</button>
+          <button id="x_padanan" data-ikon="unduh" class="polos">Unduh padanan (Excel)</button>
+          <button id="acak" data-ikon="segar" class="polos">Acak ulang sampel</button>
         </div>
         <h2>Daftar perbedaan</h2>
         <div class="deret aksi">
-          <button id="x_konfirmasi">1. Unduh daftar konfirmasi untuk PT</button>
+          <button id="x_konfirmasi" data-ikon="unduh">1. Unduh daftar konfirmasi untuk PT</button>
           <label class="tombol polos">2. Unggah jawaban PT<input id="jawaban" class="sembunyi" type="file" accept=".xlsx"></label>
           <span class="redup">lalu 3. verifikasi di bawah</span>
         </div>
@@ -112,30 +104,85 @@
       <h2>Laporan</h2>
       <p id="syarat"></p>
       <div class="deret">
-        <button id="x_lengkap">Unduh Monum lengkap (Word)</button>
-        <button id="x_ujipetik" class="polos">Unduh uji petik saja (Excel)</button>
+        <button id="x_lengkap" data-ikon="unduh">Unduh Monum lengkap (Word)</button>
+        <button id="x_ujipetik" data-ikon="unduh" class="polos">Unduh uji petik saja (Excel)</button>
       </div>
     </section>
   </div>
 </div>
-<dialog id="kotak">
-  <h2 id="k_judul"></h2>
+<dialog id="kotak" tabindex="-1">
+  <div class="kotak-kepala">
+    <h2 id="k_judul"></h2>
+    <span id="k_posisi" class="redup"></span>
+    <button type="button" id="k_mundur" class="ikon-saja" data-ikon="kiri" title="Dokumen sebelumnya (panah kiri)" aria-label="Sebelumnya"></button>
+    <button type="button" id="k_maju" class="ikon-saja" data-ikon="kanan" title="Dokumen berikutnya (panah kanan)" aria-label="Berikutnya"></button>
+  </div>
   <div class="gulir" id="k_rincian"></div>
   <p id="k_penjelasan" hidden></p>
   <input type="text" id="k_alasan" placeholder="Keterangan konfirmasi / hasil verifikasi">
   <p class="redup label-putus">Keputusan verifikasi</p>
   <div class="putusan">
-    <button data-h="sesuai" class="p-hijau">✓ Sesuai</button>
-    <button data-h="catatan" class="p-hijau">✎ Sesuai dengan catatan</button>
-    <button data-h="tidak" class="p-merah">✕ Tidak sesuai</button>
+    <button data-h="sesuai" class="p-hijau" data-ikon="cek">Sesuai<kbd>1</kbd></button>
+    <button data-h="catatan" class="p-hijau" data-ikon="edit">Sesuai dengan catatan<kbd>2</kbd></button>
+    <button data-h="tidak" class="p-merah" data-ikon="x">Tidak sesuai<kbd>3</kbd></button>
   </div>
   <p class="redup label-putus">Status lain</p>
   <div class="putusan">
-    <button data-h="konfirmasi" class="p-biru">✉ Sudah dikonfirmasi</button>
-    <button data-h="hold" class="p-kuning">◷ Hold</button>
-    <button data-h="batal" class="p-abu">∅ Dokumen batal</button>
+    <button data-h="konfirmasi" class="p-biru" data-ikon="surel">Sudah dikonfirmasi<kbd>4</kbd></button>
+    <button data-h="hold" class="p-kuning" data-ikon="jam">Hold<kbd>5</kbd></button>
+    <button data-h="batal" class="p-abu" data-ikon="larang">Dokumen batal<kbd>6</kbd></button>
   </div>
-  <div class="kaki-dialog"><button data-h="" class="polos">Hapus status</button><button id="k_tutup" class="polos">Tutup</button></div>
+  <div class="kaki-dialog"><button data-h="" class="polos">Hapus status</button><label class="lanjut"><input type="checkbox" id="k_lanjut"> Lanjut otomatis ke dokumen berikutnya</label><button id="k_tutup" class="polos">Tutup</button></div>
+</dialog>
+<dialog id="setel" tabindex="-1">
+  <div class="setel-kepala"><h2>Pengaturan</h2><button type="button" id="s_tutup" class="ikon-saja" data-ikon="x" aria-label="Tutup"></button></div>
+  <div class="setel-isi">
+    <nav>
+      <button type="button" data-setel="pejabat" data-ikon="orang">Pejabat</button>
+      <button type="button" data-setel="cadangan" data-ikon="perisai">Cadangan</button>
+      <button type="button" data-setel="sampah" data-ikon="sampah">Tempat sampah</button>
+      <button type="button" data-setel="gabung" data-ikon="gabung">Gabung perusahaan</button>
+      <button type="button" data-setel="aplikasi" data-ikon="setel">Aplikasi</button>
+    </nav>
+    <div class="setel-panel">
+      <section data-panel="pejabat">
+        <h3>Pejabat penanda tangan</h3>
+        <p class="redup">Dipakai di bagian tanda tangan uji petik. Tersimpan otomatis.</p>
+        <label class="f"><span>Nama pejabat</span><input id="p_nama"></label>
+        <label class="f"><span>Jabatan</span><input id="p_jabatan"></label>
+      </section>
+      <section data-panel="cadangan">
+        <h3>Cadangan data</h3>
+        <p class="redup">Dibuat otomatis sekali sehari, 7 terakhir disimpan di komputer ini. Untuk berjaga kalau laptop rusak, unduh salinannya ke flashdisk atau drive lain.</p>
+        <div class="deret">
+          <a class="tombol" href="/api/monum/cadangan" data-ikon="unduh">Unduh cadangan sekarang</a>
+          <label class="tombol polos" data-ikon="unggah">Pulihkan dari file<input id="pulihkan" class="sembunyi" type="file" accept=".zip"></label>
+        </div>
+        <ul class="daftar" id="l_cadangan"></ul>
+      </section>
+      <section data-panel="sampah">
+        <h3>Tempat sampah</h3>
+        <p class="redup">Data yang dihapus disimpan 30 hari.</p>
+        <ul class="daftar" id="l_sampah"></ul>
+        <button type="button" id="kosongkan" data-ikon="sampah" class="polos">Kosongkan tempat sampah</button>
+      </section>
+      <section data-panel="gabung">
+        <h3>Gabung nama perusahaan</h3>
+        <p class="redup">Untuk perusahaan sama yang tertulis berbeda di data CEISA. Berlaku juga untuk bulan berikutnya.</p>
+        <label class="f"><span>Nama yang salah atau berbeda</span><input id="g_asal" list="semua_pt" autocomplete="off"></label>
+        <label class="f"><span>Gabungkan ke (nama yang benar)</span><input id="g_ke" list="semua_pt" autocomplete="off"></label>
+        <button type="button" id="g_simpan">Gabungkan</button>
+        <ul class="daftar" id="l_gabung"></ul>
+      </section>
+      <section data-panel="aplikasi">
+        <h3>Aplikasi</h3>
+        <div class="butir"><div><strong>Format file IT</strong><span class="redup">Lupakan pilihan kolom yang tersimpan; unggahan berikutnya diperiksa lagi.</span></div>
+          <button type="button" id="lupa" class="polos">Lupakan</button></div>
+        <div class="butir"><div><strong>Tutup aplikasi</strong><span class="redup">Mematikan Persuratan di komputer ini. Data sudah tersimpan.</span></div>
+          <button type="button" id="matikan" data-ikon="daya" class="bahaya">Tutup aplikasi</button></div>
+      </section>
+    </div>
+  </div>
 </dialog>
 <dialog id="format">
   <h2 id="f_judul"></h2>
@@ -159,6 +206,6 @@
 </dialog>
 <div id="sibuk" role="status" hidden><div><i></i><span></span></div></div>
 <div id="pesan" role="alert" hidden title="Klik untuk menutup"></div>
-<script src="monum.js"></script>
+<script src="monum.js?v=4"></script>
 </body>
 </html>

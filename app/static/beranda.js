@@ -42,4 +42,13 @@ $("#impor input").onchange = async (e) => {
   }
   e.target.value = "";
 };
+$("#matikan").onclick = async () => {
+  if (!confirm("Tutup aplikasi Persuratan?")) return;
+  try {
+    await json("/api/tutup", { method: "POST" });
+    document.querySelector("main").textContent = "Aplikasi sudah ditutup. Tab ini boleh ditutup.";
+  } catch (e) {
+    status(e.message);
+  }
+};
 muat().catch((e) => status(e.message));
