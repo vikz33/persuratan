@@ -45,6 +45,7 @@ async def tolak_lintas_situs(request: Request, lanjut):
 app.include_router(monum.router)
 app.include_router(online.router)
 arsip.mulai_rutin()
+online.mulai_rutin()  # cek versi baru saat server menyala
 SIDIK = sidik()  # keadaan kode saat server ini dinyalakan
 
 

@@ -11,7 +11,7 @@ async function api(url, opsi = {}) {
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
   return r.json();
 }
-const status = (t) => ($("#status").textContent = t);
+const status = (t) => ($("#status").textContent = $("#status").title = t);
 const el = (tag, attr = {}, ...anak) => {
   const e = Object.assign(document.createElement(tag), attr);
   e.append(...anak);

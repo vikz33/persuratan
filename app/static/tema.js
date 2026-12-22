@@ -10,12 +10,20 @@
     nav.id = "samping";
     nav.setAttribute("aria-label", "Menu utama");
     const halaman = location.pathname.split("/").pop() || "index.html";
-    nav.innerHTML = '<div class="merek"><i>P</i><span>Persuratan</span></div>' +
-      [["index.html", "beranda", "Beranda"], ["pembetulan.html", "surat", "Pembetulan"], ["monum.html", "grafik", "Monum"]]
+    nav.innerHTML = '<a class="merek" href="index.html" data-ikon="beranda" title="Beranda" aria-label="Beranda"><span>Persuratan</span></a>' +
+      [["pembetulan.html", "surat", "Pembetulan"], ["monum.html", "grafik", "Monum"]]
         .map(([url, ikon, teks]) => `<a href="${url}" data-ikon="${ikon}" title="${teks}"${url === halaman ? ' aria-current="page"' : ""}><span>${teks}</span></a>`).join("") +
       '<button type="button" data-ikon="panel" title="Lebarkan atau ciutkan menu"><span>Ciutkan menu</span></button>';
     nav.querySelector("button").onclick = () => simpan("ciut", akar.classList.toggle("ciut") ? "1" : "0");
-    document.body.prepend(nav);
+    // Di beranda, kartu sudah menjadi menu: sidebar baru muncul setelah masuk.
+    if (halaman !== "index.html") document.body.prepend(nav);
+    else akar.classList.add("tanpa-samping");
+
+    if (nav.isConnected) fetch("/api/online/status").then((r) => r.json()).then((s) => {
+      const m = nav.querySelector(".merek");
+      m.classList.toggle("titik", !!s.ada);
+      if (s.ada) m.title = `Versi ${s.versi} tersedia, buka beranda`;
+    }).catch(() => {});
 
     const b = document.createElement("button");
     b.type = "button";

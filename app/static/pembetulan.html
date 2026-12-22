@@ -2,24 +2,36 @@
 <html lang="id">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pembetulan - Persuratan</title><link rel="stylesheet" href="gaya.css?v=4"><script src="tema.js"></script>
+<title>Pembetulan - Persuratan</title><link rel="stylesheet" href="gaya.css?v=9"><script src="tema.js"></script>
 </head>
 <body class="dua">
 <header>
   <h1>Pembetulan</h1>
-  <select id="riwayat"><option value="">Riwayat berkas…</option></select>
-  <label class="tombol" data-ikon="unggah">Unggah surat (PDF)<input id="unggah" type="file" accept="application/pdf" hidden></label>
-  <span id="status"></span>
+  <span id="status" class="redup"></span>
   <span class="kanan">
-    <input id="p_nama" placeholder="Nama pemeriksa"><input id="p_jabatan" placeholder="Jabatan">
-    <button id="hapus" data-ikon="sampah" class="polos" disabled>Hapus berkas</button>
-    <button id="unduh" data-ikon="unduh" disabled>Unduh Word</button>
+    <select id="riwayat" aria-label="Riwayat berkas"><option value="">Riwayat berkas…</option></select>
+    <label class="tombol" data-ikon="unggah">Unggah surat<input id="unggah" type="file" accept="application/pdf" class="sembunyi"></label>
+    <button id="unduh" data-ikon="unduh" class="polos" disabled>Unduh Word</button>
+    <button id="hapus" data-ikon="sampah" class="ikon-saja" title="Hapus berkas" aria-label="Hapus berkas" disabled></button>
+    <button id="buka_setel" type="button" data-ikon="setel" class="ikon-saja" title="Pengaturan" aria-label="Pengaturan"></button>
   </span>
 </header>
 <main>
   <section id="pdf"><p class="kosong">Unggah surat permohonan untuk mulai.<br>Klik satu kolom di kanan, lalu klik kata atau tarik kotak di surat untuk mengisinya.</p></section>
   <form id="form" hidden></form>
 </main>
+<dialog id="setel" class="kecil" tabindex="-1">
+  <div class="setel-kepala"><h2>Pengaturan</h2><button type="button" id="s_tutup" class="ikon-saja" data-ikon="x" aria-label="Tutup"></button></div>
+  <div class="setel-panel">
+    <p class="redup">Dipakai di tanda tangan lembar analisis. Tersimpan otomatis.</p>
+    <label class="f"><span>Nama pemeriksa</span><input id="p_nama"></label>
+    <label class="f"><span>Jabatan</span><input id="p_jabatan"></label>
+  </div>
+</dialog>
+<script>
+  buka_setel.onclick = () => { setel.showModal(); setel.focus(); };
+  s_tutup.onclick = () => setel.close();
+</script>
 <script src="app.js"></script>
 </body>
 </html>

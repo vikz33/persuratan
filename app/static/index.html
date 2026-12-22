@@ -2,13 +2,13 @@
 <html lang="id">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Persuratan</title><link rel="stylesheet" href="gaya.css?v=4"><script src="tema.js"></script>
+<title>Persuratan</title><link rel="stylesheet" href="gaya.css?v=9"><script src="tema.js"></script>
 </head>
 <body>
-<header><h1>Beranda</h1><span class="kanan"></span></header>
+<header><h1>Persuratan</h1><span class="kanan"><button type="button" id="buka_setel" class="ikon-saja" data-ikon="setel" title="Pengaturan" aria-label="Pengaturan"></button></span></header>
 <main class="menu">
-  <h2>Persuratan</h2>
-  <p class="redup">Pilih pekerjaan</p>
+  <h2>Mau kerjakan apa?</h2>
+  <p class="redup">Pilih pekerjaan untuk mulai</p>
   <div class="kartu-grid">
     <a class="kartu" href="pembetulan.html">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6v18h12V7z M14 3v4h4 M9 15l5-5 2 2-5 5H9z"/></svg>
@@ -23,15 +23,27 @@
       <em data-ikon="kanan">Buka</em>
     </a>
   </div>
-  <footer class="kaki">
-    <span id="versi"></span>
-    <button class="polos" id="cek" data-ikon="segar" type="button">Cek update</button>
-    <a id="masukan" data-ikon="pesan" class="tombol polos" target="_blank" rel="noopener noreferrer" hidden>Laporan / masukan</a>
-    <label class="tombol polos" id="impor" data-ikon="unggah">Impor template Pembetulan<input type="file" accept=".docx" class="sembunyi"></label>
-    <button class="polos" id="matikan" data-ikon="daya" type="button">Tutup aplikasi</button>
-  </footer>
-  <p id="status" role="status"></p>
 </main>
-<script src="beranda.js?v=4"></script>
+<div id="pojok">
+  <div class="pembaruan" id="pembaruan" role="status" hidden>
+    <div><strong id="p_judul"></strong><span id="p_teks"></span></div>
+    <div class="deret"><button type="button" id="pasang" data-ikon="unduh" hidden>Pasang update</button><button type="button" id="p_tutup" class="polos">Nanti</button></div>
+  </div>
+  <div id="bar_versi"><span id="versi_pojok"></span><button type="button" id="cek" class="ikon-saja" data-ikon="segar" title="Cek update" aria-label="Cek update" hidden></button></div>
+</div>
+<dialog id="setel" class="kecil" tabindex="-1">
+  <div class="setel-kepala"><h2>Pengaturan</h2><button type="button" id="s_tutup" class="ikon-saja" data-ikon="x" aria-label="Tutup"></button></div>
+  <div class="setel-panel">
+    <div class="butir"><div><strong>Versi aplikasi</strong><span class="redup" id="versi"></span></div></div>
+    <div class="butir" id="b_masukan"><div><strong>Laporan atau masukan</strong><span class="redup">Dibuka di browser lewat Google Form.</span></div>
+      <a id="masukan" class="tombol polos" data-ikon="pesan" target="_blank" rel="noopener noreferrer">Kirim</a></div>
+    <div class="butir"><div><strong>Template Pembetulan</strong><span class="redup" id="st_template"></span></div>
+      <label class="tombol polos" data-ikon="unggah">Impor<input id="impor" type="file" accept=".docx" class="sembunyi"></label></div>
+    <div class="butir"><div><strong>Tutup aplikasi</strong><span class="redup">Mematikan Persuratan di komputer ini.</span></div>
+      <button type="button" id="matikan" class="bahaya" data-ikon="daya">Tutup</button></div>
+    <p id="status" role="status"></p>
+  </div>
+</dialog>
+<script src="beranda.js?v=9"></script>
 </body>
 </html>

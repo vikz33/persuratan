@@ -5,6 +5,8 @@ import os
 import re
 import subprocess
 import sys
+import threading
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -18,6 +20,8 @@ BOLEH = re.compile(r"(app/(?!templates/)[\w./-]+|alat/[\w.-]+|[\w-]+\.(bat|ps1|s
 MAKS = 30 * 1024 * 1024
 
 router = APIRouter(prefix="/api/online")
+JEDA = 3 * 3600  # server yang dibiarkan menyala tetap memeriksa lagi
+hasil = {"diperiksa": False, "ada": False, "versi": "", "catatan": ""}  # hasil pemeriksaan terakhir
 
 
 def baca(nama):
@@ -63,9 +67,29 @@ def cek():
         baru = json.loads(ambil(f"https://raw.githubusercontent.com/{repo()}/main/versi.json"))
     except ValueError:
         raise HTTPException(502, "Info versi di GitHub tidak terbaca")
+    hasil.update(diperiksa=True, versi=str(baru.get("versi"))[:20], catatan=str(baru.get("catatan", ""))[:1000])
+    return status()
+
+
+@router.get("/status")
+def status():
+    """Tanpa internet: hasil pemeriksaan terakhir, dibandingkan dengan versi yang terpasang sekarang."""
     lama = baca("versi.json").get("versi", "0")
-    return {"ada": angka(baru.get("versi")) > angka(lama), "versi": str(baru.get("versi"))[:20],
-            "catatan": str(baru.get("catatan", ""))[:1000]}
+    return {**hasil, "ada": hasil["diperiksa"] and angka(hasil["versi"]) > angka(lama)}
+
+
+def _rutin():
+    while True:
+        try:
+            cek()
+        except Exception:  # tidak ada internet: coba lagi nanti, jangan ganggu aplikasi
+            pass
+        time.sleep(JEDA if hasil["diperiksa"] else 600)
+
+
+def mulai_rutin():
+    if repo():
+        threading.Thread(target=_rutin, daemon=True).start()
 
 
 def pasang(isi_zip: bytes, tujuan: Path):
