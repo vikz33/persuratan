@@ -145,6 +145,15 @@ def _periksa(token, nama_lembar, baris, peta):
             "atas": [" | ".join(baca.teks(x) for x in r if baca.teks(x))[:120] for r in baris[:12]]}
 
 
+@router.delete("/kerja/{periode}/{pt}")
+def hapus_data(periode: str, pt: str):
+    """Hapus file IT, status verifikasi, isian, dan foto satu PT di satu bulan. Template tetap ada."""
+    w = kerja(periode, pt)
+    if w.is_dir():
+        shutil.rmtree(w)
+    return {}
+
+
 @router.post("/kerja/{periode}/{pt}/it")
 def unggah_it(periode: str, pt: str, berkas: list[UploadFile] = File(...)):
     w = kerja(periode, pt)
@@ -434,8 +443,8 @@ def ekspor_berkas(periode: str, pt: str, jenis: str):
     if belum:
         raise HTTPException(400, f"Masih ada {belum} dokumen yang belum diverifikasi")
     if jenis == "ujipetik":
-        doc = ekspor.laporan(None, nama, periode, dok, ringkas, keputusan, pejabat())
-        return unduhan(ekspor.ke_bytes(doc), DOCX, f"Uji Petik {judul} {periode}.docx")
+        isi = ekspor.uji_excel(nama, periode, dok, ringkas, keputusan, pejabat())
+        return unduhan(isi, XLSX, f"Uji Petik {judul} {periode}.xlsx")
     if jenis == "lengkap":
         templat = M / "template" / f"{pt}.docx"
         if not templat.exists():

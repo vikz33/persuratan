@@ -94,6 +94,7 @@ function gambarPt() {
     }, p ? p.nama : k);
   }));
   $("#lepas").hidden = !diawasi.includes(pt);
+  $("#hapus_data").hidden = !pt;
 }
 
 async function muat() {
@@ -457,6 +458,16 @@ $("#lepas").onclick = () => coba("Menyimpan…", async () => {
   gambarPt();
   await muat();
 });
+$("#hapus_data").onclick = () => {
+  const nama = semua.find((x) => x.kunci === pt)?.nama || pt;
+  if (!confirm(`Hapus data ${nama} untuk ${namaBulan(periode)}?\n\nFile IT, status verifikasi, isian, dan foto bulan ini akan hilang dan tidak bisa dikembalikan. Template Word tetap tersimpan.`)) return;
+  coba("Menghapus…", async () => {
+    await antre;
+    await api(basis(), { method: "DELETE" });
+    await muat();
+    pesan(`Data ${nama} bulan ${namaBulan(periode)} dihapus`);
+  });
+};
 $("#acak").onclick = () => confirm("Pilih sampel baru secara acak?") && coba("Mengacak…", async () => {
   await api(`${basis()}/acak`, { method: "POST" });
   await muat();

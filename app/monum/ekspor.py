@@ -240,16 +240,118 @@ def _par(doc, teks="", tebal=False, rata=None, ukuran=8):
     return p
 
 
+JUDUL_UJI = [(0, 0, "NO. URUT"), (1, 2, "CEISA"), (3, 4, "IT INVENTORY"), (5, 7, "URAIAN BARANG"),
+             (8, 10, "JUMLAH"), (11, 13, "SATUAN"), (14, 14, "KETERANGAN")]
+SUB_UJI = ["", "NOMOR", "TANGGAL", "NOMOR", "TANGGAL", "CEISA", "IT INVENTORY", "SESUAI/ TIDAK", "CEISA",
+           "IT INVENTORY", "SELISIH", "CEISA", "IT INVENTORY", "SESUAI/ TIDAK", ""]
+
+
+def baris_uji(urut, d, keputusan):
+    """Baris tabel uji petik (15 kolom) untuk satu dokumen; dipakai Word dan Excel."""
+    k = keputusan.get(d["kunci"], {})
+    pertama = True
+    for b in d["baris"]:
+        for n in range(max(len(b["c"]), len(b["i"]), 1)):
+            c = b["c"][n] if n < len(b["c"]) else None
+            i = b["i"][n] if n < len(b["i"]) else None
+            isi = [""] * len(LEBAR)
+            if pertama:
+                isi[0:5] = [str(urut), d["nopen"] if d["ada_c"] else "", tgl(d["tgl_c"]),
+                            d["nopen"] if d["ada_i"] else "", tgl(d["tgl_i"])]
+                isi[14] = k.get("alasan") or "-"
+            if c:
+                isi[5], isi[8], isi[11] = c[0], c[1], c[2]
+            if n == 0:
+                isi[10] = b["selisih"] or "-"
+            # Terverifikasi sesuai dinyatakan sesuai. Beda bahasa pada uraian bukan ketidaksesuaian.
+            ok = k.get("hasil") in ("sesuai", "catatan")  # catatannya tampil di Keterangan
+            if i:
+                isi[6], isi[9], isi[12] = i[0], i[1], i[2]
+                isi[7] = "Sesuai" if ok or b["c"] else "Tidak"
+                isi[13] = "Sesuai" if ok or (not b["selisih"] and b["c"]) else "Tidak"
+            elif c:
+                isi[7] = isi[13] = "Sesuai" if ok else "Tidak"
+            yield isi
+            pertama = False
+
+
+def uji_excel(nama_pt, periode, dok, ringkas, keputusan, pejabat):
+    """Laporan uji petik versi Excel: satu lembar per jenis dokumen."""
+    lap, rentang = label_periode(periode)
+    wb = Workbook()
+    wb.remove(wb.active)
+    tipis = Side(style="thin", color="000000")
+    kotak = Border(top=tipis, bottom=tipis, left=tipis, right=tipis)
+    hijau = PatternFill("solid", fgColor="C5E0B4")
+    pt = "PT. " + nama_pt.upper().removeprefix("PT. ").removeprefix("PT ")
+    for r in ringkas:
+        if not r["diperiksa"]:
+            continue
+        ws = wb.create_sheet(nama_jenis(r["jenis"]))
+
+        def tulis(baris, kolom, v, **gaya):
+            c = ws.cell(baris, kolom, _bersih(v) if isinstance(v, str) else v)
+            if c.data_type == "f":  # teks dari file perusahaan tidak boleh jadi rumus
+                c.data_type = "s"
+            for a, x in gaya.items():
+                setattr(c, a, x)
+            return c
+
+        for n, teks in enumerate(("LAPORAN MONITORING IT INVENTORY", pt, f"PERIODE {lap}",
+                                  f"(Pemeriksaan atas IT Inventory dan CEISA {rentang})"), 1):
+            tulis(n, 1, teks, font=Font(bold=True), alignment=Alignment(horizontal="center"))
+            ws.merge_cells(start_row=n, start_column=1, end_row=n, end_column=15)
+        for n, (a, b) in enumerate((("Dokumen", nama_jenis(r["jenis"])), ("Jumlah Populasi", r["populasi"]),
+                                    ("Diperiksa", r["diperiksa"])), 6):
+            tulis(n, 1, f"{a} : {b}", font=Font(bold=True))
+        for n in (10, 11):
+            for m in range(1, 16):
+                tulis(n, m, None, border=kotak, fill=hijau, font=Font(bold=True),
+                      alignment=Alignment(horizontal="center", vertical="center", wrap_text=True))
+        for a, z, teks in JUDUL_UJI:
+            ws.cell(10, a + 1).value = teks
+            ws.merge_cells(start_row=10, start_column=a + 1, end_row=11 if a in (0, 14) else 10, end_column=z + 1)
+        for m, teks in enumerate(SUB_UJI, 1):
+            if teks:
+                ws.cell(11, m).value = teks
+        baris = 12
+        sampel = sorted((d for d in dok if d["kunci"] in r["sampel"]), key=lambda d: (d["tgl_c"], d["nopen"]))
+        for urut, d in enumerate(sampel, 1):
+            for isi in baris_uji(urut, d, keputusan):
+                for m, v in enumerate(isi, 1):
+                    c = tulis(baris, m, v if v != "" else None, border=kotak,
+                              alignment=Alignment(vertical="top", wrap_text=True,
+                                                  horizontal="right" if m in (9, 10, 11) else None))
+                    if isinstance(v, float):
+                        c.number_format = "#,##0.00"
+                baris += 1
+        for teks in ["", "Catatan :"] + [f"{n}. {c}" for n, c in enumerate(CATATAN, 1)]:
+            tulis(baris, 1, teks or None, font=Font(size=9))
+            baris += 1
+        for teks in ("", pejabat.get("jabatan", ""), "", "", "", pejabat.get("nama", "")):
+            tulis(baris, 13, teks or None)
+            baris += 1
+        for m, lebar in enumerate((7, 9, 12, 9, 12, 34, 34, 10, 13, 13, 11, 8, 13, 10, 24), 1):
+            ws.column_dimensions["ABCDEFGHIJKLMNO"[m - 1]].width = lebar
+        ws.print_title_rows = "10:11"
+        ws.page_setup.orientation, ws.page_setup.paperSize = "landscape", 9
+        ws.page_setup.fitToWidth, ws.page_setup.fitToHeight = 1, 0
+        ws.sheet_properties.pageSetUpPr.fitToPage = True
+        ws.print_options.horizontalCentered = True
+        ws.page_margins.left = ws.page_margins.right = 0.3
+    if not wb.sheetnames:
+        wb.create_sheet("Kosong")
+    keluar = io.BytesIO()
+    wb.save(keluar)
+    return keluar.getvalue()
+
+
 def _tabel(doc, dokumen_sampel, keputusan):
     t = doc.add_table(rows=2, cols=len(LEBAR))
     t.alignment = WD_TABLE_ALIGNMENT.CENTER
     t.autofit = False
     _garis(t)
-    judul = [(0, 0, "NO. URUT"), (1, 2, "CEISA"), (3, 4, "IT INVENTORY"), (5, 7, "URAIAN BARANG"),
-             (8, 10, "JUMLAH"), (11, 13, "SATUAN"), (14, 14, "KETERANGAN")]
-    sub = ["", "NOMOR", "TANGGAL", "NOMOR", "TANGGAL", "CEISA", "IT INVENTORY", "SESUAI/ TIDAK", "CEISA",
-           "IT INVENTORY", "SELISIH", "CEISA", "IT INVENTORY", "SESUAI/ TIDAK", ""]
-    for a, z, teks in judul:
+    for a, z, teks in JUDUL_UJI:
         sel = t.cell(0, a)
         if z > a:
             sel = sel.merge(t.cell(0, z))
@@ -257,7 +359,7 @@ def _tabel(doc, dokumen_sampel, keputusan):
             sel = sel.merge(t.cell(1, a))
         _isi(sel, teks, True, WD_ALIGN_PARAGRAPH.CENTER)
         _hijau(sel)
-    for n, teks in enumerate(sub):
+    for n, teks in enumerate(SUB_UJI):
         if teks:
             _isi(t.cell(1, n), teks, True, WD_ALIGN_PARAGRAPH.CENTER)
             _hijau(t.cell(1, n))
@@ -265,36 +367,14 @@ def _tabel(doc, dokumen_sampel, keputusan):
         row._tr.get_or_add_trPr().append(OxmlElement("w:tblHeader"))
 
     for urut, d in enumerate(dokumen_sampel, 1):
-        k = keputusan.get(d["kunci"], {})
-        ket = k.get("alasan") or "-"
-        pertama = True
-        for b in d["baris"]:
-            for n in range(max(len(b["c"]), len(b["i"]), 1)):
-                c = b["c"][n] if n < len(b["c"]) else None
-                i = b["i"][n] if n < len(b["i"]) else None
-                isi = [""] * len(LEBAR)
-                if pertama:
-                    isi[0:5] = [str(urut), d["nopen"] if d["ada_c"] else "", tgl(d["tgl_c"]),
-                                d["nopen"] if d["ada_i"] else "", tgl(d["tgl_i"])]
-                    isi[14] = ket
-                if c:
-                    isi[5], isi[8], isi[11] = c[0], angka_id(c[1]), c[2]
-                if n == 0:
-                    isi[10] = angka_id(b["selisih"]) if b["selisih"] else "-"
-                # Terverifikasi sesuai dinyatakan sesuai. Beda bahasa pada uraian bukan ketidaksesuaian.
-                ok = k.get("hasil") in ("sesuai", "catatan")  # catatannya tampil di Keterangan
-                if i:
-                    isi[6], isi[9], isi[12] = i[0], angka_id(i[1]), i[2]
-                    isi[7] = "Sesuai" if ok or b["c"] else "Tidak"
-                    isi[13] = "Sesuai" if ok or (not b["selisih"] and b["c"]) else "Tidak"
-                elif c:
-                    isi[7] = isi[13] = "Sesuai" if ok else "Tidak"
-                row = t.add_row()
-                row._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
-                for m, teks in enumerate(isi):
-                    _isi(row.cells[m], teks,
-                         rata=WD_ALIGN_PARAGRAPH.RIGHT if m in (8, 9, 10) else None)
-                pertama = False
+        for isi in baris_uji(urut, d, keputusan):
+            row = t.add_row()
+            row._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
+            for m, teks in enumerate(isi):
+                if m in (8, 9, 10) and not isinstance(teks, str):
+                    teks = angka_id(teks)
+                _isi(row.cells[m], teks,
+                     rata=WD_ALIGN_PARAGRAPH.RIGHT if m in (8, 9, 10) else None)
     for n, kolom in enumerate(t.columns):
         kolom.width = Mm(LEBAR[n])
         for sel in kolom.cells:
