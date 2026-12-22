@@ -14,7 +14,7 @@ from .rute import DATA, M, cek, kerja, master, muat, router, tulis, unduhan
 OTOMATIS = DATA / "cadangan-otomatis"
 SAMPAH = M / "sampah"
 SIMPAN_CADANGAN, UMUR_SAMPAH = 7, 30  # berkas terakhir, hari
-BOLEH = re.compile(r"pengaturan\.json|lembar_analisis\.docx|monum/(diawasi|format|gabung)\.json|monum/template/[A-Z0-9]+\.docx|"
+BOLEH = re.compile(r"pengaturan\.json|lembar_analisis\.docx|monum/(diawasi|format|gabung|satuan)\.json|monum/template/[A-Z0-9]+\.docx|"
                    r"monum/master/\d{4}-\d\d\.json\.gz|monum/kerja/\d{4}-\d\d/[A-Z0-9]+/"
                    r"(it|keputusan|isian|salin)\.json|monum/kerja/\d{4}-\d\d/[A-Z0-9]+/foto/\d+\.img")
 

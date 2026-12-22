@@ -25,7 +25,36 @@ function tombolAi() {
   b.disabled = !id || !ai.siap || sibukAi;
   b.title = !ai.siap ? ai.alasan : !id ? "Unggah atau pilih surat dulu" : "Isi bagian yang masih kosong";
 }
-const muatAi = async () => { ai = await api("/api/ai"); tombolAi(); };
+function tombolDraf() {
+  const b = $("#ai_analisis");
+  if (!b) return;
+  b.hidden = !ai.aktif;
+  b.disabled = !ai.siap;
+  b.title = ai.siap ? "Draf dari isian di atas; periksa dan edit" : ai.alasan;
+}
+const muatAi = async () => { ai = await api("/api/ai"); tombolAi(); tombolDraf(); };
+const izinAi = (apa) => ai.cara !== "api" || confirm(`${apa} akan DIKIRIM ke ${ai.penerima} di internet.\nPastikan sudah ada izin. Lanjutkan?`);
+async function drafAnalisis() {
+  if (isian.analisis && !confirm("Analisis sudah terisi. Ganti dengan draf AI?")) return;
+  if (!izinAi("Isian surat ini")) return;
+  await simpanSekarang();
+  const tujuan = id, b = $("#ai_analisis");
+  b.disabled = true;
+  status("AI menyusun draf analisis…");
+  try {
+    const r = await api(`/api/berkas/${tujuan}/ai-analisis`, { method: "POST", json: { setuju: ai.cara === "api" } });
+    if (id !== tujuan) return;
+    isian.analisis = r.teks;
+    isian._ai = [...new Set([...(isian._ai || []), "analisis"])];
+    gambarForm();
+    await simpanSekarang();
+    status("Draf analisis dibuat. Periksa dan edit sebelum dipakai.");
+  } catch (e) {
+    status(e.message);
+  } finally {
+    tombolDraf();
+  }
+}
 // Penanda "diisi AI" hilang begitu isiannya diubah pemeriksa.
 function lepasTanda(kunci, wadah) {
   if (!isian._ai?.includes(kunci)) return;
@@ -127,9 +156,12 @@ function gambarForm() {
     kolom("Catatan pemeriksaan fisik", "cek_fisik", "textarea"),
     kolom("Status CEISA 4.0 dan IT Inventory", "status_sistem", "textarea"),
     kolom("Analisis pemeriksa", "analisis", "textarea"),
+    el("p", {}, el("button", { type: "button", id: "ai_analisis", className: "polos", hidden: true, onclick: drafAnalisis }, "Buat draf analisis dengan AI")),
     kolom("Kesimpulan", "kesimpulan", "select", [["", "— belum —"], ["kembali", "Dikembalikan"], ["terima", "Diteruskan, rekomendasi diterima"], ["dalami", "Diteruskan, penelitian lebih mendalam"]]),
     kolom("Tanggal analisis", "tanggal_analisis"),
   );
+  $("#ai_analisis").dataset.ikon = "bintang";
+  tombolDraf();
 }
 
 function isiDariPdf(teks) {
@@ -207,7 +239,7 @@ $("#unggah").onchange = async (e) => {
   } catch (err) { status(err.message); }
 };
 $("#ai").onclick = async () => {
-  if (ai.cara === "api" && !confirm("Isi surat ini akan DIKIRIM ke API Claude di internet untuk dibaca.\nPastikan sudah ada izin. Lanjutkan?")) return;
+  if (!izinAi("Isi surat ini")) return;
   await simpanSekarang();
   const tujuan = id;
   sibukAi = true; tombolAi();

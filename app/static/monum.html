@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Monum - Persuratan</title><link rel="stylesheet" href="gaya.css?v=12"><script src="tema.js"></script>
+<title>Monum - Persuratan</title><link rel="stylesheet" href="gaya.css?v=14"><script src="tema.js"></script>
 </head>
 <body>
 <header>
@@ -66,8 +66,13 @@
           <button id="x_konfirmasi" data-ikon="unduh">1. Unduh daftar konfirmasi untuk PT</button>
           <label class="tombol polos">2. Unggah jawaban PT<input id="jawaban" class="sembunyi" type="file" accept=".xlsx"></label>
           <span class="redup">lalu 3. verifikasi di bawah</span>
-          <button id="ai_uraian" data-ikon="bintang" class="polos" hidden>Cek uraian dengan AI</button>
         </div>
+        <div class="deret aksi" id="baris_ai" hidden>
+          <span class="redup">Bantuan AI:</span>
+          <button id="ai_uraian" data-ikon="bintang" class="polos">Cek uraian</button>
+          <button id="ai_satuan" data-ikon="bintang" class="polos">Kenali satuan</button>
+          <button id="ai_ringkas" data-ikon="bintang" class="polos">Ringkasan temuan</button>
+          <button id="ai_pesan" data-ikon="bintang" class="polos">Draf pesan ke PT</button>
         <div class="deret aksi">
           <input type="search" id="nomor" placeholder="Cari nomor pendaftaran" aria-label="Cari nomor pendaftaran">
           <select id="saring" aria-label="Saring"></select>
@@ -181,11 +186,19 @@
           <a class="tombol polos" href="index.html">Ke beranda</a></div>
         <div class="butir"><div><strong>Format file IT</strong><span class="redup">Lupakan pilihan kolom yang tersimpan; unggahan berikutnya diperiksa lagi.</span></div>
           <button type="button" id="lupa" class="polos">Lupakan</button></div>
+        <div class="butir"><div><strong>Satuan tambahan</strong><span class="redup">Lupakan satuan yang disamakan lewat AI.</span></div>
+          <button type="button" id="lupa_satuan" class="polos">Lupakan</button></div>
         <div class="butir"><div><strong>Tutup aplikasi</strong><span class="redup">Mematikan Persuratan di komputer ini. Data sudah tersimpan.</span></div>
           <button type="button" id="matikan" data-ikon="daya" class="bahaya">Tutup aplikasi</button></div>
       </section>
     </div>
   </div>
+</dialog>
+<dialog id="draf" class="kecil">
+  <h2 id="d_judul"></h2>
+  <p class="redup">Draf dari AI. Periksa dan edit sebelum dipakai.</p>
+  <textarea id="d_teks" rows="16" style="width:100%"></textarea>
+  <div class="kaki-dialog"><button type="button" id="d_salin">Salin</button><button type="button" id="d_tutup" class="polos">Tutup</button></div>
 </dialog>
 <dialog id="format">
   <h2 id="f_judul"></h2>
@@ -197,10 +210,11 @@
   </div>
   <div class="kolom2" id="f_kolom" style="margin-top:12px"></div>
   <div class="deret">
-    <label><input type="checkbox" id="f_turun"> Nomor kosong mengikuti baris di atasnya</label>
+    <label><input type="checkbox" role="switch" class="togel" id="f_turun"> Nomor kosong mengikuti baris di atasnya</label>
     <label>Format angka <select id="f_angka"><option value="auto">Otomatis</option>
       <option value="id">1.234,56</option><option value="en">1,234.56</option></select></label>
   </div>
+  <p><button type="button" id="f_ai" class="polos" data-ikon="bintang" hidden>Tebak kolom dengan AI</button></p>
   <p id="f_hasil"></p>
   <div class="gulir"><table><thead><tr><th>Jenis</th><th>Nomor</th><th>Tanggal</th><th>Uraian</th><th class="angka">Jumlah</th><th>Satuan</th></tr></thead><tbody id="f_contoh"></tbody></table></div>
   <div class="deret" style="margin-top:14px">
@@ -209,6 +223,6 @@
 </dialog>
 <div id="sibuk" role="status" hidden><div><i></i><span></span></div></div>
 <div id="pesan" role="alert" hidden title="Klik untuk menutup"></div>
-<script src="monum.js?v=12"></script>
+<script src="monum.js?v=14"></script>
 </body>
 </html>

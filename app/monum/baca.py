@@ -14,7 +14,7 @@ SHEET = {"16": "1.6", "23": "2.3", "25": "2.5", "261": "2.6.1", "262": "2.6.2", 
          "27OUT": "2.7 OUT", "28": "2.8", "30": "3.0", "33": "3.3", "40": "4.0", "41": "4.1", "P3BET": "P3BET"}
 SATUAN = {"PIECE": "PCE", "PIECES": "PCE", "PCS": "PCE", "PC": "PCE", "YARD": "YRD", "YARDS": "YRD",
           "METRE": "MTR", "METER": "MTR", "M": "MTR", "KILOGRAM": "KGM", "KG": "KGM", "ROLL": "ROL",
-          "EACH": "EA", "RO": "ROL", "CONS": "CJ", "CONES": "CJ", "YDS": "YRD", "YD": "YRD",
+          "EACH": "EA", "RO": "ROL", "CONS": "CJ", "CONES": "CJ", "YDS": "YRD", "YD": "YRD", "YR": "YRD",
           "MTRS": "MTR", "BOX": "BX", "CNS": "CJ", "NIU": "UNIT", "PCES": "PCE", "SETS": "SET", "PAIR": "NPR", "PRS": "NPR", "CONE": "CJ", "DOZEN": "DZN", "PR": "NPR", "GRS": "GRO", "GROSS": "GRO"}
 
 

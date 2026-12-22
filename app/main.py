@@ -94,7 +94,7 @@ def simpan_pengaturan(isi: dict = Body(...)):
 
 @app.get("/api/ai")
 def status_ai():
-    return {**ai.status(AI), "pilihan_api": ai.MODEL_API}
+    return {**ai.status(AI), "pilihan": {k: v[0] for k, v in ai.PENYEDIA.items()}}
 
 
 @app.put("/api/ai")
@@ -108,6 +108,11 @@ def daftar_model():
     return {"model": ai.model_lokal() or []}
 
 
+@app.get("/api/ai/daftar")
+def daftar_model_api():
+    return {"model": ai.model_api(ai.baca(AI))}
+
+
 @app.post("/api/ai/tes")
 def tes_ai():
     ai.tes(AI)
@@ -117,11 +122,17 @@ def tes_ai():
 @app.post("/api/berkas/{id}/ai")
 def bantu_ai(id: str, isi: dict = Body(...)):
     d = baca_json(folder(id) / "data.json", {})
-    if ai.baca(AI)["cara"] == "api" and isi.get("setuju") is not True:
-        raise HTTPException(400, "Pengiriman isi surat ke API belum disetujui")
+    ai.siap(AI, isi.get("setuju"))
     teks = "\n".join(b["teks"] for b in ocr.baris_teks(d["halaman"]))
     usulan, ditolak = ai.bantu(AI, teks, d["isian"], list(jenis_dokumen()))
     return {"usulan": usulan, "ditolak": ditolak}
+
+
+@app.post("/api/berkas/{id}/ai-analisis")
+def analisis_ai(id: str, isi: dict = Body(...)):
+    d = baca_json(folder(id) / "data.json", {})
+    ai.siap(AI, isi.get("setuju"))
+    return {"teks": ai.draf_analisis(AI, d["isian"])}
 
 
 @app.get("/api/template")

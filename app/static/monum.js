@@ -106,9 +106,7 @@ async function muat() {
   if (tujuan !== basis()) return;
   data = d;
   ai = await json("/api/ai").catch(() => ({ aktif: false }));
-  $("#ai_uraian").hidden = !ai.aktif;
-  $("#ai_uraian").disabled = !ai.siap;
-  $("#ai_uraian").title = ai.siap ? "AI hanya memberi saran; keputusan tetap di petugas" : ai.alasan;
+  tombolAi();
   versi++;
   terpilih.clear();
   $("#berkas").replaceChildren(data.berkas.length ? el("table", { style: "margin-top:12px" }, ...data.berkas.map((b) => el("tr", {},
@@ -141,8 +139,53 @@ async function muat() {
 let kunciTab = "";
 let ai = { aktif: false };
 const NAMA_AI = { sama: "AI: beda bahasa saja", beda: "AI: barang berbeda?", ragu: "AI: belum pasti" };
+function tombolAi() {
+  $("#baris_ai").hidden = !ai.aktif;
+  for (const b of [...document.querySelectorAll("#baris_ai button"), $("#f_ai")]) {
+    b.disabled = !ai.siap;
+    b.title = ai.siap ? "AI hanya memberi saran atau draf" : ai.alasan;
+  }
+  $("#f_ai").hidden = !ai.aktif;
+}
+const izinAi = (apa) => ai.cara !== "api" || confirm(`${apa} akan DIKIRIM ke ${ai.penerima} di internet.\nPastikan sudah ada izin. Lanjutkan?`);
+const mintaAi = (jalur, isi = {}) => json(`${basis()}/${jalur}`, { method: "POST", json: { setuju: ai.cara === "api", ...isi } });
+function drafAi(jalur, judul, apa) {
+  if (!izinAi(apa)) return;
+  coba("AI menyusun draf…", async () => {
+    const r = await mintaAi(jalur);
+    $("#d_judul").textContent = judul;
+    $("#d_teks").value = r.teks;
+    $("#draf").showModal();
+  });
+}
+$("#ai_ringkas").onclick = () => drafAi("ai-ringkasan", "Ringkasan temuan", "Jumlah temuan (tanpa nama perusahaan)");
+$("#ai_pesan").onclick = () => drafAi("ai-pesan", "Draf pesan konfirmasi", "Hanya jumlah dokumen yang berbeda");
+$("#d_tutup").onclick = () => $("#draf").close();
+$("#d_salin").onclick = async () => {
+  try { await navigator.clipboard.writeText($("#d_teks").value); pesan("Disalin"); }
+  catch { $("#d_teks").select(); pesan("Tekan Ctrl+C untuk menyalin", true); }
+};
+$("#ai_satuan").onclick = () => {
+  if (!izinAi("Kode satuan")) return;
+  coba("AI memeriksa satuan…", async () => {
+    const { usulan } = await mintaAi("ai-satuan");
+    let n = 0;
+    for (const [dari, ke] of usulan)
+      if (confirm(`AI menganggap "${dari}" di IT sama dengan "${ke}" di CEISA.\nSamakan untuk seterusnya, di semua perusahaan?`)) {
+        await api("/api/monum/satuan", { method: "PUT", json: { dari, ke } });
+        n++;
+      }
+    if (n) await muat();
+    pesan(n ? `${n} satuan disamakan` : usulan.length ? "Tidak ada yang disamakan" : "Tidak ada satuan asing yang dikenali");
+  });
+};
+$("#lupa_satuan").onclick = () => confirm("Lupakan semua satuan tambahan?") && coba("Menghapus…", async () => {
+  await api("/api/monum/satuan", { method: "DELETE" });
+  await muat();
+  pesan("Satuan tambahan dilupakan");
+});
 $("#ai_uraian").onclick = () => {
-  if (ai.cara === "api" && !confirm("Uraian barang yang berbeda akan DIKIRIM ke API Claude di internet.\nPastikan sudah ada izin. Lanjutkan?")) return;
+  if (!izinAi("Uraian barang yang berbeda")) return;
   coba(ai.cara === "api" ? "AI menilai uraian…" : "AI lokal menilai uraian… (bisa beberapa menit)", async () => {
     const r = await json(`${basis()}/ai-uraian`, { method: "POST", json: { setuju: ai.cara === "api" } });
     await muat();
@@ -188,7 +231,7 @@ function tampil() {
 }
 // Tiap dokumen masuk satu kelompok: temuan terberat menurut urutan ini.
 const KELOMPOK = ["Tidak ada di IT Inventory", "Tidak ada di CEISA", "Jumlah atau satuan berbeda", "Selisih 1000x (cek titik ribuan)",
-  "Tanggal berbeda", "Status CEISA: pembatalan", "Verifikasi dengan catatan", "Hold", "Cek uraian"];
+  "Satuan beda, konversi cocok", "Tanggal berbeda", "Status CEISA: pembatalan", "Verifikasi dengan catatan", "Hold", "Cek uraian"];
 const kelompok = (d) => d.keputusan?.hasil === "hold" ? "Hold" : d.keputusan?.hasil === "catatan" ? "Verifikasi dengan catatan" : KELOMPOK.find((m) => d.masalah.includes(m)) || "Cek uraian";
 const terbuka = new Set(); // semua kelompok tertutup dulu
 const dicari = () => $("#saring").value || $("#nomor").value.trim();
@@ -235,8 +278,8 @@ const angkaId = (v) => v.toLocaleString("id-ID", { maximumFractionDigits: 4 });
 const jumlahkan = (baris) => baris.reduce((a, x) => a + x[1], 0);
 // Barang dikelompokkan per padanan; tiap kelompok dan tiap satuan diberi total.
 function isiRincian(tabel, grup) {
-  const total = (label, c, i, kelas) => {
-    const s = Math.round((c - i) * 10000) / 10000, cocok = Math.abs(s) <= 0.02;
+  const total = (label, c, i, kelas, ubah) => {
+    const s = Math.round((c - i) * 10000) / 10000, cocok = Math.abs(s) <= (ubah ? Math.max(0.02, c * 0.005) : 0.02);
     return el("tr", { className: `${kelas} ${cocok ? "pas" : "beda"}` },
       el("td", {}, label), el("td", {}, angkaId(c)),
       el("td", {}, cocok ? "Cocok" : `Selisih ${angkaId(Math.abs(s))} (${s > 0 ? "IT kurang" : "IT lebih"})`),
@@ -249,19 +292,22 @@ function isiRincian(tabel, grup) {
       const c = b.c[n], i = b.i[n];
       tabel.append(el("tr", { className: n ? "" : "awal" }, ...[c?.[0] || "", c ? `${angkaId(c[1])} ${c[2]}` : "",
         i?.[0] || "", i ? `${angkaId(i[1])} ${i[2]}` : ""].map((v) => el("td", {}, v))));
+      if (b.konversi[n]) tabel.lastChild.children[3].append(el("div", { className: "catatan-konversi" }, b.konversi[n]));
       if (i?.[4]) tabel.lastChild.children[2].append(el("div", { className: "catatan-ai" }, `${NAMA_AI[i[4].nilai]}${i[4].ket ? ": " + i[4].ket : ""}`));
     }
-    const sat = [...new Set([...b.c, ...b.i].map((x) => x[2]))];
-    for (const [sisi, baris] of [[0, b.c], [1, b.i]])
+    const setara = b.setara.map(([jml, sat]) => ["", jml, sat]), ubah = b.konversi.some(Boolean);
+    const sat = [...new Set([...b.c, ...setara].map((x) => x[2]))];
+    for (const [sisi, baris] of [[0, b.c], [1, setara]])
       for (const x of baris) {
-        const t = perSatuan.get(x[2]) || perSatuan.set(x[2], [0, 0]).get(x[2]);
+        const t = perSatuan.get(x[2]) || perSatuan.set(x[2], [0, 0, false]).get(x[2]);
         t[sisi] += x[1];
+        t[2] ||= ubah;
       }
     if (b.c.length > 1 || b.i.length > 1 || b.selisih)
-      tabel.append(total(`Total ${sat.join("/")}`, jumlahkan(b.c), jumlahkan(b.i), "sub"));
+      tabel.append(total(`Total ${sat.join("/")}`, jumlahkan(b.c), jumlahkan(setara), "sub", ubah));
   }
   tabel.append(el("tr", { className: "judul" }, el("td", { colSpan: 4 }, "Total seluruh dokumen per satuan")));
-  for (const [s, [c, i]] of perSatuan) tabel.append(total(s, c, i, "akhir"));
+  for (const [s, [c, i, ubah]] of perSatuan) tabel.append(total(s, c, i, "akhir", ubah));
 }
 
 function buka(docs) {
@@ -468,6 +514,14 @@ function ubahFormat(ubah) {
   ubah(peta);
   coba("Membaca ulang…", async () => gambarFormat(await cobaFormat(peta)));
 }
+$("#f_ai").onclick = () => {
+  if (!izinAi("Judul kolom dan beberapa contoh isinya")) return;
+  coba("AI menebak kolom…", async () => {
+    const { kolom } = await mintaAi(`format/${f.token}/ai`, { peta: f.peta });
+    gambarFormat(await cobaFormat({ ...f.peta, kolom }));
+    pesan("Kolom ditebak AI. Periksa contoh di bawah sebelum dipakai.");
+  });
+};
 $("#f_kepala").onchange = (e) => ubahFormat((p) => (p.kepala = e.target.value - 1));
 $("#f_tinggi").onchange = (e) => ubahFormat((p) => (p.tinggi = +e.target.value));
 $("#f_turun").onchange = (e) => ubahFormat((p) => (p.isi_turun = e.target.checked));

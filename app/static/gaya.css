@@ -235,3 +235,4 @@ input.togel:checked::before{transform:translateX(16px)}
 .tag.ungu{background:#8b5cf626;color:#7c3aed}
 [data-tema=gelap] .tag.ungu{color:#c4b5fd}
 .catatan-ai{margin-top:3px;font-size:11px;color:#8b5cf6}
+.catatan-konversi{margin-top:3px;font-size:11px;color:var(--kuning)}

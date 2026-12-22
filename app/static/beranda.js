@@ -91,7 +91,10 @@ async function gambarAi(a) {
   $("#ai_cara").value = a.cara;
   $("#w_lokal").hidden = a.cara !== "lokal";
   $("#w_api").hidden = a.cara !== "api";
-  $("#ai_model").replaceChildren(...Object.entries(a.pilihan_api).map(([v, t]) => new Option(t, v)));
+  $("#ai_penyedia").replaceChildren(...Object.entries(a.pilihan).map(([v, t]) => new Option(t, v)));
+  $("#ai_penyedia").value = a.penyedia;
+  $("#w_alamat").hidden = a.penyedia !== "lain";
+  $("#ai_alamat").value = a.alamat;
   $("#ai_model").value = a.model_api;
   $("#ai_kunci").placeholder = a.ada_kunci ? "Sudah tersimpan. Isi untuk mengganti." : "Tempel API key di sini";
   $("#ai_hapus").hidden = !a.ada_kunci;
@@ -101,6 +104,10 @@ async function gambarAi(a) {
     $("#ai_lokal").replaceChildren(new Option(model.length ? "— pilih model —" : "Tidak ada model", ""), ...model.map((m) => new Option(m, m)));
     $("#ai_lokal").value = model.includes(a.model_lokal) ? a.model_lokal : "";
   }
+  if (a.aktif && a.cara === "api" && (a.ada_kunci || a.alamat)) {
+    const { model } = await json("/api/ai/daftar");
+    $("#ai_daftar").replaceChildren(...model.map((m) => new Option(m)));
+  } else $("#ai_daftar").replaceChildren();
 }
 async function setelAi(isi) {
   try {
@@ -113,6 +120,8 @@ $("#ai_aktif").onchange = (e) => setelAi({ aktif: e.target.checked });
 $("#ai_cara").onchange = (e) => setelAi({ cara: e.target.value });
 $("#ai_lokal").onchange = (e) => setelAi({ model_lokal: e.target.value });
 $("#ai_model").onchange = (e) => setelAi({ model_api: e.target.value });
+$("#ai_penyedia").onchange = (e) => setelAi({ penyedia: e.target.value });
+$("#ai_alamat").onchange = (e) => setelAi({ alamat: e.target.value });
 $("#ai_kunci").onchange = async (e) => { await setelAi({ kunci: e.target.value }); e.target.value = ""; };
 $("#ai_hapus").onclick = () => confirm("Hapus API key dari komputer ini?") && setelAi({ hapus_kunci: true });
 $("#ai_tes").onclick = async () => {

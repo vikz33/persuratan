@@ -9,6 +9,22 @@ from .baca import JENIS, satuan
 SKALA = 10000
 TOLERANSI = 0.02  # pembulatan dua desimal
 LABEL_1000 = "Selisih 1000x (cek titik ribuan)"
+LABEL_KONVERSI = "Satuan beda, konversi cocok"
+TOLERANSI_KONVERSI = 0.005  # pembulatan hasil konversi: 100 YRD = 91,44 MTR sering ditulis 91,4
+# Hanya faktor yang pasti. Roll, box, karton, set isinya berbeda tiap barang: tidak dikonversi.
+KELUARGA = ({"MTR": 1, "YRD": 0.9144, "FOT": 0.3048}, {"PCE": 1, "DZN": 12, "GRO": 144},
+            {"KGM": 1, "TNE": 1000, "GRM": 0.001})
+
+
+def konversi(jml, sat, tujuan):
+    """(jumlah, satuan) dalam salah satu satuan CEISA dokumen itu, atau None."""
+    if sat in tujuan:
+        return None
+    for k in KELUARGA:
+        for t in k:
+            if sat in k and t in tujuan:
+                return round(jml * k[sat] / k[t], 4), t
+    return None
 
 
 def _kata(s):
@@ -34,6 +50,10 @@ def sama(a, b):
     return abs(a - b) <= TOLERANSI
 
 
+def cocok(c, i, dikonversi=False):
+    return sama(c, i) or (dikonversi and abs(c - i) <= abs(c) * TOLERANSI_KONVERSI)
+
+
 def seribu(c, i):
     return c > 0 and not float(c).is_integer() and sama(c * 1000, i)
 
@@ -55,7 +75,7 @@ def _subset(calon, target):
     return None
 
 
-def kelompokkan(ceisa, it):
+def kelompokkan(ceisa, it, dikonversi=()):
     """ceisa=[(uraian,jml,sat)], it=[(uraian_a,uraian_b,jml,sat)] -> [{'c':[idx], 'i':[idx]}]"""
     def skor(c, i):
         return max(mirip(ceisa[c][0], it[i][0]), mirip(ceisa[c][0], it[i][1]))
@@ -64,6 +84,15 @@ def kelompokkan(ceisa, it):
     urut_c = sorted(sisa_c, key=lambda c: -ceisa[c][1])
     for c in urut_c:  # satu lawan satu, jumlah sama
         calon = [i for i in sisa_i if it[i][3] == ceisa[c][2] and _q(it[i][2]) == _q(ceisa[c][1])]
+        if calon:
+            i = max(sorted(calon), key=lambda i: skor(c, i))
+            grup[c] = [i]
+            sisa_c.discard(c)
+            sisa_i.discard(i)
+    for c in urut_c:  # satu lawan satu, cocok setelah konversi satuan (boleh beda pembulatan)
+        if c not in sisa_c:
+            continue
+        calon = [i for i in sisa_i if i in dikonversi and it[i][3] == ceisa[c][2] and cocok(ceisa[c][1], it[i][2], True)]
         if calon:
             i = max(sorted(calon), key=lambda i: skor(c, i))
             grup[c] = [i]
@@ -93,7 +122,7 @@ def kelompokkan(ceisa, it):
         cs = sorted(c for c in sisa_c if ceisa[c][2] == sat)
         ks = sorted(i for i in sisa_i if it[i][3] == sat)
         # Total satuan beda: pecah per nama barang supaya kelihatan barang mana yang selisih.
-        if not sama(sum(ceisa[c][1] for c in cs), sum(it[i][2] for i in ks)):
+        if not cocok(sum(ceisa[c][1] for c in cs), sum(it[i][2] for i in ks), any(i in dikonversi for i in ks)):
             pasang = defaultdict(list)
             for i in ks:
                 calon = [c for c in cs if skor(c, i) >= 0.5]
@@ -108,12 +137,13 @@ def kelompokkan(ceisa, it):
     return hasil
 
 
-def padankan(baris_ceisa, baris_it, periode):
+def padankan(baris_ceisa, baris_it, periode, sebutan=None):
+    sebutan = sebutan or {}  # satuan tambahan yang disetujui pengguna: tulisan -> satuan baku
     ceisa, it = defaultdict(list), defaultdict(list)
     for j, no, tgl, uraian, jml, sat, proses in baris_ceisa:
-        ceisa[(j, no)].append((tgl, uraian, jml, satuan(sat), proses))
+        ceisa[(j, no)].append((tgl, uraian, jml, sebutan.get(satuan(sat), satuan(sat)), proses))
     for j, no, tgl, nama, desk, jml, sat in baris_it:
-        it[(j, no)].append((tgl, nama, desk, jml, satuan(sat)))
+        it[(j, no)].append((tgl, nama, desk, jml, sebutan.get(satuan(sat), satuan(sat))))
     dok = []
     for kunci in set(ceisa) | set(it):
         c, i = ceisa.get(kunci, []), it.get(kunci, [])
@@ -124,13 +154,21 @@ def padankan(baris_ceisa, baris_it, periode):
         c = di_c or c
         i = di_i or i
         j, no = kunci
-        grup = kelompokkan([(x[1], x[2], x[3]) for x in c], [(x[1], x[2], x[3], x[4]) for x in i])
+        # setara = jumlah IT dalam satuan CEISA, hanya untuk mencocokkan; angka asli tetap ditampilkan.
+        satuan_c = {x[3] for x in c}
+        ubah = [konversi(x[3], x[4], satuan_c) for x in i]
+        setara = [u or (x[3], x[4]) for u, x in zip(ubah, i)]
+        dikonversi = {n for n, u in enumerate(ubah) if u}
+        grup = kelompokkan([(x[1], x[2], x[3]) for x in c], [(x[1], x[2], *s) for x, s in zip(i, setara)], dikonversi)
         baris, masalah, ragu, ribuan, lain = [], [], False, False, False
+        beda_satuan = False
         tgl_c, tgl_i = (c[0][0] if c else ""), (i[0][0] if i else "")
         for g in grup:
             gc, gi = [c[n] for n in g["c"]], [i[n] for n in g["i"]]
-            jc, ji = sum(x[2] for x in gc), sum(x[3] for x in gi)
-            beda = not sama(jc, ji)
+            jc, ji = sum(x[2] for x in gc), sum(setara[n][0] for n in g["i"])
+            pakai = bool(gc) and bool(dikonversi & set(g["i"]))
+            beda_satuan |= pakai
+            beda = not cocok(jc, ji, pakai)
             if beda and len(gc) == 1 and len(gi) == 1 and seribu(jc, ji):
                 ribuan = True
             elif beda or not gc or not gi:
@@ -144,6 +182,9 @@ def padankan(baris_ceisa, baris_it, periode):
                 ragu = True
             baris.append({"c": [[x[1], x[2], x[3]] for x in gc],
                           "i": [[u, x[3], x[4], ok] for u, x, ok in zip(uraian_it, gi, cocok_uraian)],
+                          "setara": [list(setara[n]) for n in g["i"]],
+                          "konversi": [f"{angka(i[n][3])} {i[n][4]} = {angka(setara[n][0])} {setara[n][1]}" if n in dikonversi else ""
+                                       for n in g["i"]],
                           "selisih": round(jc - ji, 4) if beda else 0})
         if not i:
             masalah.append("Tidak ada di IT Inventory")
@@ -156,11 +197,17 @@ def padankan(baris_ceisa, baris_it, periode):
                 masalah.append("Jumlah atau satuan berbeda")
             if ribuan:
                 masalah.append(LABEL_1000)
+            if beda_satuan and not lain:
+                masalah.append(LABEL_KONVERSI)
         if any("batal" in x[4].lower() for x in c):
             masalah.append("Status CEISA: pembatalan")
         dok.append({"kunci": f"{j}|{no}", "jenis": j, "nopen": no, "tgl_c": tgl_c, "tgl_i": tgl_i,
                     "ada_c": bool(c), "ada_i": bool(i), "masalah": masalah, "ragu": ragu, "baris": baris})
     return sorted(dok, key=lambda d: (JENIS.index(d["jenis"]), d["tgl_c"] or d["tgl_i"], d["nopen"]))
+
+
+def angka(v):
+    return f"{v:,.4f}".rstrip("0").rstrip(".").translate(str.maketrans(",.", ".,"))
 
 
 def jumlah_sampel(populasi):

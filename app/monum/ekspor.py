@@ -63,7 +63,8 @@ def excel(dok, ringkas, keputusan):
             c.fill, c.font = hijau, Font(bold=True)
         for d in (d for d in dok if d["jenis"] == r["jenis"]):
             k = keputusan.get(d["kunci"], {})
-            status = "; ".join(d["masalah"]) or ("Cek uraian" if d["ragu"] and k.get("hasil") not in ("sesuai", "catatan", "tidak") else "Cocok" if k.get("hasil") != "tidak" else "Tidak sesuai")
+            catatan = "".join(f"\n{t}" for b in d["baris"] for t in b["konversi"] if t)
+            status = "; ".join(d["masalah"]) + catatan if d["masalah"] else ("Cek uraian" if d["ragu"] and k.get("hasil") not in ("sesuai", "catatan", "tidak") else "Cocok" if k.get("hasil") != "tidak" else "Tidak sesuai")
             mulai = True
             for b in d["baris"]:
                 for n in range(max(len(b["c"]), len(b["i"]), 1)):
@@ -119,9 +120,10 @@ def selisih_satuan(d):
     """Baris 'PCE: CEISA 10 | IT 8' untuk tiap satuan yang totalnya berbeda."""
     total = {}
     for b in d["baris"]:
-        for sisi, s in enumerate("ci"):
-            for x in b[s]:
-                total.setdefault(x[2], [0, 0])[sisi] += x[1]
+        for x in b["c"]:
+            total.setdefault(x[2], [0, 0])[0] += x[1]
+        for jml, sat in b["setara"]:  # satuan yang bisa dikonversi dihitung dalam satuan CEISA
+            total.setdefault(sat, [0, 0])[1] += jml
     if not d["ada_c"] or not d["ada_i"]:
         return ""
     return "".join(f"\n{s}: CEISA {angka_id(c)} | IT {angka_id(i)}" for s, (c, i) in total.items() if abs(c - i) > 0.02)
@@ -275,6 +277,8 @@ def baris_uji(urut, d, keputusan):
                 isi[13] = "Sesuai" if ok or (not b["selisih"] and b["c"]) else "Tidak"
             elif c:
                 isi[7] = isi[13] = "Sesuai" if ok else "Tidak"
+            if i and b["konversi"][n] and k.get("hasil") == "tidak":  # satuan dikonversi, petugas menolak
+                isi[13] = "Tidak"
             if k.get("hasil") == "hold" and (i or c):  # belum diputuskan: jangan tertulis sesuai/tidak
                 isi[7] = isi[13] = "Hold"
             yield isi

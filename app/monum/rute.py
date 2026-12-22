@@ -106,7 +106,7 @@ def hitung(periode, pt):
     if not perusahaan:
         raise HTTPException(404, "Perusahaan tidak ada di file master")
     baris_it = [b for f in data["berkas"].values() for b in f["baris"]]
-    dok = padan.padankan(perusahaan["baris"], baris_it, periode)
+    dok = padan.padankan(perusahaan["baris"], baris_it, periode, muat(M / "satuan.json", {}))
     keputusan = muat(w / "keputusan.json", {})
     ringkas = padan.susun(dok, keputusan, data["benih"])
     return perusahaan["nama"], dok, ringkas, keputusan, data
@@ -142,11 +142,7 @@ def tempel_ai(dok, nilai):
 
 @router.post("/kerja/{periode}/{pt}/ai-uraian")
 def ai_uraian(periode: str, pt: str, isi: dict = Body(...)):
-    st = ai.status(AI)
-    if not st["aktif"] or not st["siap"]:
-        raise HTTPException(400, st["alasan"] or "Bantuan AI belum diaktifkan.")
-    if st["cara"] == "api" and isi.get("setuju") is not True:
-        raise HTTPException(400, "Pengiriman uraian ke API belum disetujui")
+    ai.siap(AI, isi.get("setuju"))
     w = kerja(periode, pt)
     _, dok, _, _, _ = hitung(periode, pt)
     nilai = muat(w / "ai_uraian.json", {})
@@ -160,6 +156,92 @@ def ai_uraian(periode: str, pt: str, isi: dict = Body(...)):
                 masuk += 1
         tulis(w / "ai_uraian.json", nilai)  # yang sudah dinilai tidak hilang kalau berikutnya gagal
     return {"dinilai": masuk, "sisa": len(belum) - masuk}
+
+
+def ringkas_temuan(dok, ringkas, keputusan):
+    """Angka dihitung aplikasi, bukan AI."""
+    jumlah = lambda h: sum(keputusan.get(d["kunci"], {}).get("hasil") == h for d in dok)
+    per_masalah = {}
+    for d in dok:
+        for m in d["masalah"]:
+            per_masalah[m] = per_masalah.get(m, 0) + 1
+    baris = [f"Dokumen dipadankan: {sum(r['populasi'] for r in ringkas)}",
+             f"Dokumen dengan perbedaan: {sum(bool(d['masalah']) for d in dok)}",
+             *(f"- {m}: {n}" for m, n in per_masalah.items()),
+             f"Belum diverifikasi: {sum(len(r['wajib']) for r in ringkas)}",
+             f"Diverifikasi sesuai: {jumlah('sesuai')}", f"Sesuai dengan catatan: {jumlah('catatan')}",
+             f"Tidak sesuai: {jumlah('tidak')}", f"Hold: {jumlah('hold')}"]
+    return "\n".join(baris)
+
+
+@router.post("/kerja/{periode}/{pt}/ai-ringkasan")
+def ai_ringkasan(periode: str, pt: str, isi: dict = Body(...)):
+    ai.siap(AI, isi.get("setuju"))
+    nama, dok, ringkas, keputusan, _ = hitung(periode, pt)
+    fakta = ringkas_temuan(dok, ringkas, keputusan)
+    return {"teks": f"{nama}, data {periode}\n\n{ai.narasi_temuan(AI, fakta)}\n\n{fakta}"}
+
+
+@router.post("/kerja/{periode}/{pt}/ai-pesan")
+def ai_pesan(periode: str, pt: str, isi: dict = Body(...)):
+    ai.siap(AI, isi.get("setuju"))
+    nama, dok, _, keputusan, _ = hitung(periode, pt)
+    beda = [d for d in dok if d["masalah"] and keputusan.get(d["kunci"], {}).get("hasil") in (None, "konfirmasi", "hold")]
+    if not beda:
+        raise HTTPException(400, "Tidak ada perbedaan yang perlu dikonfirmasi")
+    pembuka, penutup = ai.pembuka_penutup(AI, len(beda))
+    daftar = "\n".join(f"{n}. {baca.nama_jenis(d['jenis'])} nomor {d['nopen']}: {'; '.join(d['masalah'])}"
+                       f"{ekspor.selisih_satuan(d).replace(chr(10), chr(10) + '   ')}" for n, d in enumerate(beda, 1))
+    return {"teks": f"Kepada {nama}\n\n{pembuka}\n\n{daftar}\n\n{penutup}"}
+
+
+def satuan_asing(dok):
+    pasangan = set()
+    for d in dok:
+        if "Jumlah atau satuan berbeda" not in d["masalah"]:
+            continue
+        c = {x[2] for b in d["baris"] for x in b["c"]}
+        i = {x[2] for b in d["baris"] for x in b["i"]}
+        pasangan |= {(a, b) for a in i - c for b in c - i if a and b and not padan.konversi(1, a, {b})}
+    return sorted(pasangan)[:40]
+
+
+@router.post("/kerja/{periode}/{pt}/ai-satuan")
+def ai_satuan(periode: str, pt: str, isi: dict = Body(...)):
+    """Hanya usulan; baru dipakai setelah disetujui lewat PUT /satuan."""
+    ai.siap(AI, isi.get("setuju"))
+    pasangan = satuan_asing(hitung(periode, pt)[1])
+    return {"usulan": ai.samakan_satuan(AI, pasangan) if pasangan else []}
+
+
+@router.put("/satuan")
+def simpan_satuan(isi: dict = Body(...)):
+    dari, ke = (str(isi.get(k, "")) for k in ("dari", "ke"))
+    if not all(re.fullmatch(r"[A-Z0-9 ()./-]{1,30}", v) for v in (dari, ke)) or dari == ke:
+        raise HTTPException(400, "Satuan tidak valid")
+    peta = muat(M / "satuan.json", {})
+    peta = {k: ke if v == dari else v for k, v in peta.items() if k != ke}
+    peta[dari] = ke
+    tulis(M / "satuan.json", peta)
+    return {}
+
+
+@router.delete("/satuan")
+def lupakan_satuan():
+    (M / "satuan.json").unlink(missing_ok=True)
+    return {}
+
+
+@router.post("/kerja/{periode}/{pt}/format/{token}/ai")
+def ai_format(periode: str, pt: str, token: str, isi: dict = Body(...)):
+    ai.siap(AI, isi.get("setuju"))
+    _, t = _tunggu(periode, pt, token)
+    peta = _peta(isi.get("peta", {}))
+    info = _periksa(token, t["nama"], t["baris"], peta)
+    kolom = ai.tebak_kolom(AI, [k["judul"] for k in info["kolom"]], [k["contoh"] for k in info["kolom"]], format_it.BIDANG)
+    if not kolom:
+        raise HTTPException(502, "AI tidak bisa menentukan kolom. Pilih manual.")
+    return {"kolom": kolom}
 
 
 @router.get("/kerja/{periode}/{pt}")
