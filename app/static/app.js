@@ -18,6 +18,23 @@ const el = (tag, attr = {}, ...anak) => {
   return e;
 };
 
+let ai = { aktif: false }, sibukAi = false;
+function tombolAi() {
+  const b = $("#ai");
+  b.hidden = !ai.aktif;
+  b.disabled = !id || !ai.siap || sibukAi;
+  b.title = !ai.siap ? ai.alasan : !id ? "Unggah atau pilih surat dulu" : "Isi bagian yang masih kosong";
+}
+const muatAi = async () => { ai = await api("/api/ai"); tombolAi(); };
+// Penanda "diisi AI" hilang begitu isiannya diubah pemeriksa.
+function lepasTanda(kunci, wadah) {
+  if (!isian._ai?.includes(kunci)) return;
+  isian._ai = isian._ai.filter((k) => k !== kunci);
+  wadah.classList.remove("dari-ai");
+  simpan();
+}
+const dariAi = (kunci) => (isian._ai?.includes(kunci) ? " dari-ai" : "");
+
 function simpan() {
   clearTimeout(tunda);
   tunda = setTimeout(simpanSekarang, 600);
@@ -42,10 +59,13 @@ function kontrol(obj, kunci, tag = "input", pilihan) {
 }
 function kolom(label, kunci, tag, pilihan) {
   const k = kontrol(isian, kunci, tag, pilihan);
-  return el("label", { className: "f" + (k.value ? "" : " merah") }, el("span", {}, label), k);
+  const wadah = el("label", { className: "f" + (k.value ? "" : " merah") + dariAi(kunci) }, el("span", {}, label), k);
+  k.addEventListener("input", () => lepasTanda(kunci, wadah));
+  return wadah;
 }
 function daftar(kunci, bidang) {
-  const wadah = el("div");
+  const wadah = el("div", { className: dariAi(kunci).trim() });
+  wadah.addEventListener("input", () => lepasTanda(kunci, wadah));
   const gambar = () => {
     wadah.replaceChildren();
     isian[kunci].forEach((item, i) => {
@@ -165,6 +185,7 @@ async function buka(baru) {
   gambarPdf(); gambarForm();
   $("#form").hidden = false; $("#unduh").disabled = $("#hapus").disabled = false;
   $("#riwayat").value = id;
+  await muatAi();
 }
 async function muatRiwayat() {
   const semua = await api("/api/berkas");
@@ -185,6 +206,28 @@ $("#unggah").onchange = async (e) => {
     status("Selesai. Periksa setiap isian dengan suratnya.");
   } catch (err) { status(err.message); }
 };
+$("#ai").onclick = async () => {
+  if (ai.cara === "api" && !confirm("Isi surat ini akan DIKIRIM ke API Claude di internet untuk dibaca.\nPastikan sudah ada izin. Lanjutkan?")) return;
+  await simpanSekarang();
+  const tujuan = id;
+  sibukAi = true; tombolAi();
+  status(ai.cara === "api" ? "AI membaca surat…" : "AI lokal membaca surat… (bisa beberapa menit)");
+  try {
+    const r = await api(`/api/berkas/${tujuan}/ai`, { method: "POST", json: { setuju: ai.cara === "api" } });
+    if (id !== tujuan) return status("Surat diganti; hasil AI tidak dipakai.");
+    const terisi = Object.keys(r.usulan).filter((k) => !isian[k]?.length);
+    for (const k of terisi) isian[k] = r.usulan[k];
+    isian._ai = [...new Set([...(isian._ai || []), ...terisi])];
+    gambarForm();
+    await simpanSekarang();
+    const tolak = r.ditolak.length ? ` ${r.ditolak.length} isian dibuang karena tidak ada di surat.` : "";
+    status((terisi.length ? `${terisi.length} bagian diisi AI (ditandai ungu). Periksa dengan suratnya.` : "Tidak ada tambahan dari AI.") + tolak);
+  } catch (e) {
+    status(e.message);
+  } finally {
+    sibukAi = false; tombolAi();
+  }
+};
 $("#riwayat").onchange = (e) => e.target.value && buka(e.target.value);
 $("#hapus").onclick = async () => {
   if (!confirm("Hapus berkas ini beserta PDF dan fotonya? Tidak bisa dikembalikan.")) return;
@@ -201,4 +244,5 @@ for (const k of ["nama", "jabatan"]) $("#p_" + k).onchange = (e) => { pejabat[k]
   jenis = info.jenis; pejabat = info.pejabat;
   $("#p_nama").value = pejabat.nama || ""; $("#p_jabatan").value = pejabat.jabatan || "";
   muatRiwayat();
+  muatAi();
 })();

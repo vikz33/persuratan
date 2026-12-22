@@ -105,6 +105,10 @@ async function muat() {
   const tujuan = basis(), d = await json(tujuan);
   if (tujuan !== basis()) return;
   data = d;
+  ai = await json("/api/ai").catch(() => ({ aktif: false }));
+  $("#ai_uraian").hidden = !ai.aktif;
+  $("#ai_uraian").disabled = !ai.siap;
+  $("#ai_uraian").title = ai.siap ? "AI hanya memberi saran; keputusan tetap di petugas" : ai.alasan;
   versi++;
   terpilih.clear();
   $("#berkas").replaceChildren(data.berkas.length ? el("table", { style: "margin-top:12px" }, ...data.berkas.map((b) => el("tr", {},
@@ -135,6 +139,17 @@ async function muat() {
   kunciTab = basis();
 }
 let kunciTab = "";
+let ai = { aktif: false };
+const NAMA_AI = { sama: "AI: beda bahasa saja", beda: "AI: barang berbeda?", ragu: "AI: belum pasti" };
+$("#ai_uraian").onclick = () => {
+  if (ai.cara === "api" && !confirm("Uraian barang yang berbeda akan DIKIRIM ke API Claude di internet.\nPastikan sudah ada izin. Lanjutkan?")) return;
+  coba(ai.cara === "api" ? "AI menilai uraian…" : "AI lokal menilai uraian… (bisa beberapa menit)", async () => {
+    const r = await json(`${basis()}/ai-uraian`, { method: "POST", json: { setuju: ai.cara === "api" } });
+    await muat();
+    pesan(r.dinilai ? `${r.dinilai} uraian dinilai AI.${r.sisa ? ` Sisa ${r.sisa}, klik lagi.` : ""}` : r.sisa ? "AI belum memberi penilaian. Coba lagi." : "Semua uraian sudah dinilai.");
+  });
+};
+
 function gambarLangkah() {
   const n = data.jenis.reduce((a, j) => a + j.perlu, 0), ada = data.berkas.length > 0;
   const set = (nama, teks, kelas = "") => {
@@ -183,7 +198,8 @@ function baris(d) {
   cek.onchange = () => { terpilih[cek.checked ? "add" : "delete"](d.kunci); gambarDaftar(); };
   const k = d.keputusan;
   return el("tr", {}, el("td", {}, cek), el("td", {}, d.jenis), el("td", {}, d.nopen),
-    el("td", {}, ...(d.masalah.length ? d.masalah.map((m) => el("span", { className: "tag" }, m)) : [["sesuai", "catatan", "tidak"].includes(k?.hasil) ? el("span", { className: "redup" }, "Uraian sudah diperiksa") : el("span", { className: "tag kuning" }, "Cek uraian")])),
+    el("td", {}, ...(d.masalah.length ? d.masalah.map((m) => el("span", { className: "tag" }, m)) : [["sesuai", "catatan", "tidak"].includes(k?.hasil) ? el("span", { className: "redup" }, "Uraian sudah diperiksa") : el("span", { className: "tag kuning" }, "Cek uraian")]),
+      d.ai ? el("span", { className: "tag ungu" }, NAMA_AI[d.ai]) : ""),
     el("td", {}, k ? el("span", { className: `tag ${WARNA_HASIL[k.hasil] ?? "hijau"}` }, NAMA_HASIL[k.hasil]) : "", k?.alasan || k?.penjelasan || ""),
     el("td", {}, el("button", { className: "polos", onclick: () => buka([d]) }, "Lihat")));
 }
@@ -233,6 +249,7 @@ function isiRincian(tabel, grup) {
       const c = b.c[n], i = b.i[n];
       tabel.append(el("tr", { className: n ? "" : "awal" }, ...[c?.[0] || "", c ? `${angkaId(c[1])} ${c[2]}` : "",
         i?.[0] || "", i ? `${angkaId(i[1])} ${i[2]}` : ""].map((v) => el("td", {}, v))));
+      if (i?.[4]) tabel.lastChild.children[2].append(el("div", { className: "catatan-ai" }, `${NAMA_AI[i[4].nilai]}${i[4].ket ? ": " + i[4].ket : ""}`));
     }
     const sat = [...new Set([...b.c, ...b.i].map((x) => x[2]))];
     for (const [sisi, baris] of [[0, b.c], [1, b.i]])

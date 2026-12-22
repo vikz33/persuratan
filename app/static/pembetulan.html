@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pembetulan - Persuratan</title><link rel="stylesheet" href="gaya.css?v=10"><script src="tema.js"></script>
+<title>Pembetulan - Persuratan</title><link rel="stylesheet" href="gaya.css?v=12"><script src="tema.js"></script>
 </head>
 <body class="dua">
 <header>
@@ -11,6 +11,7 @@
   <span class="kanan">
     <select id="riwayat" aria-label="Riwayat berkas"><option value="">Riwayat berkas…</option></select>
     <label class="tombol" data-ikon="unggah">Unggah surat<input id="unggah" type="file" accept="application/pdf" class="sembunyi"></label>
+    <button id="ai" data-ikon="bintang" class="polos" hidden disabled>Bantu dengan AI</button>
     <button id="unduh" data-ikon="unduh" class="polos" disabled>Unduh Word</button>
     <button id="hapus" data-ikon="sampah" class="ikon-saja" title="Hapus berkas" aria-label="Hapus berkas" disabled></button>
     <button id="buka_setel" type="button" data-ikon="setel" class="ikon-saja" title="Pengaturan" aria-label="Pengaturan"></button>
@@ -26,12 +27,13 @@
     <p class="redup">Dipakai di tanda tangan lembar analisis. Tersimpan otomatis.</p>
     <label class="f"><span>Nama pemeriksa</span><input id="p_nama"></label>
     <label class="f"><span>Jabatan</span><input id="p_jabatan"></label>
+    <p class="redup">Bantuan AI diatur di Pengaturan halaman <a href="index.html">beranda</a>.</p>
   </div>
 </dialog>
 <script>
   buka_setel.onclick = () => { setel.showModal(); setel.focus(); };
   s_tutup.onclick = () => setel.close();
 </script>
-<script src="app.js"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>

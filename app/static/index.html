@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Persuratan</title><link rel="stylesheet" href="gaya.css?v=10"><script src="tema.js"></script>
+<title>Persuratan</title><link rel="stylesheet" href="gaya.css?v=12"><script src="tema.js"></script>
 </head>
 <body>
 <header><h1>Persuratan</h1><span class="kanan"><button type="button" id="buka_setel" class="ikon-saja" data-ikon="setel" title="Pengaturan" aria-label="Pengaturan"></button></span></header>
@@ -38,11 +38,25 @@
     <div class="butir"><div><strong>Versi aplikasi</strong><span class="redup" id="versi"></span></div></div>
     <div class="butir"><div><strong>Template Pembetulan</strong><span class="redup" id="st_template"></span></div>
       <label class="tombol polos" data-ikon="unggah">Impor<input id="impor" type="file" accept=".docx" class="sembunyi"></label></div>
+    <div class="butir ai">
+      <div class="ai-kepala"><div><strong>Bantuan AI</strong><span class="redup">Pembetulan: isi bagian kosong. Monum: nilai beda uraian.</span></div>
+        <input type="checkbox" role="switch" class="togel" id="ai_aktif" aria-label="Bantuan AI"></div>
+      <div id="ai_isi" hidden>
+        <label class="f"><span>Sumber</span><select id="ai_cara"><option value="lokal">Model lokal (data tetap di komputer)</option><option value="api">API Claude (isi surat dikirim keluar)</option></select></label>
+        <label class="f" id="w_lokal"><span>Model lokal</span><select id="ai_lokal"></select></label>
+        <div id="w_api">
+          <label class="f"><span>Model</span><select id="ai_model"></select></label>
+          <label class="f"><span>API key</span><input id="ai_kunci" type="password" autocomplete="off"></label>
+          <button type="button" id="ai_hapus" class="polos">Hapus API key</button>
+        </div>
+        <div class="deret"><button type="button" id="ai_tes" class="polos">Tes koneksi</button><span id="ai_status" role="status"></span></div>
+      </div>
+    </div>
     <div class="butir"><div><strong>Tutup aplikasi</strong><span class="redup">Mematikan Persuratan di komputer ini.</span></div>
       <button type="button" id="matikan" class="bahaya" data-ikon="daya">Tutup</button></div>
     <p id="status" role="status"></p>
   </div>
 </dialog>
-<script src="beranda.js?v=10"></script>
+<script src="beranda.js?v=12"></script>
 </body>
 </html>

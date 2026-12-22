@@ -84,6 +84,61 @@ $("#matikan").onclick = async () => {
     status(e.message);
   }
 };
-$("#buka_setel").onclick = () => { status(""); $("#setel").showModal(); $("#setel").focus(); };
+const aiStatus = (t) => { $("#ai_status").textContent = t; };
+async function gambarAi(a) {
+  $("#ai_aktif").checked = a.aktif;
+  $("#ai_isi").hidden = !a.aktif;
+  $("#ai_cara").value = a.cara;
+  $("#w_lokal").hidden = a.cara !== "lokal";
+  $("#w_api").hidden = a.cara !== "api";
+  $("#ai_model").replaceChildren(...Object.entries(a.pilihan_api).map(([v, t]) => new Option(t, v)));
+  $("#ai_model").value = a.model_api;
+  $("#ai_kunci").placeholder = a.ada_kunci ? "Sudah tersimpan. Isi untuk mengganti." : "Tempel API key di sini";
+  $("#ai_hapus").hidden = !a.ada_kunci;
+  aiStatus(a.siap ? "Siap dipakai." : a.alasan);
+  if (a.aktif && a.cara === "lokal") {
+    const { model } = await json("/api/ai/lokal");
+    $("#ai_lokal").replaceChildren(new Option(model.length ? "— pilih model —" : "Tidak ada model", ""), ...model.map((m) => new Option(m, m)));
+    $("#ai_lokal").value = model.includes(a.model_lokal) ? a.model_lokal : "";
+  }
+}
+async function setelAi(isi) {
+  try {
+    await gambarAi(await json("/api/ai", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(isi) }));
+  } catch (e) {
+    aiStatus(e.message);
+  }
+}
+$("#ai_aktif").onchange = (e) => setelAi({ aktif: e.target.checked });
+$("#ai_cara").onchange = (e) => setelAi({ cara: e.target.value });
+$("#ai_lokal").onchange = (e) => setelAi({ model_lokal: e.target.value });
+$("#ai_model").onchange = (e) => setelAi({ model_api: e.target.value });
+$("#ai_kunci").onchange = async (e) => { await setelAi({ kunci: e.target.value }); e.target.value = ""; };
+$("#ai_hapus").onclick = () => confirm("Hapus API key dari komputer ini?") && setelAi({ hapus_kunci: true });
+$("#ai_tes").onclick = async () => {
+  $("#ai_tes").disabled = true;
+  aiStatus("Mencoba…");
+  try {
+    await json("/api/ai/tes", { method: "POST" });
+    aiStatus("Tersambung.");
+  } catch (e) {
+    aiStatus(e.message);
+  } finally {
+    $("#ai_tes").disabled = false;
+  }
+};
+$("#buka_setel").onclick = async () => {
+  status("");
+  $("#setel").showModal();
+  $("#setel").focus();
+  try {
+    await gambarAi(await json("/api/ai"));
+  } catch (e) {
+    // Halaman sudah baru tetapi server masih yang lama (belum dijalankan ulang).
+    $("#ai_aktif").checked = false;
+    $("#ai_aktif").disabled = true;
+    status(e.message === "Not Found" || e.message === "Gagal" ? "Tutup lalu jalankan lagi aplikasinya untuk memakai Bantuan AI." : e.message);
+  }
+};
 $("#s_tutup").onclick = () => $("#setel").close();
 muat().catch((e) => status(e.message));

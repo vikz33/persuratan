@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import dokumen, ocr, online
+from . import ai, dokumen, ocr, online
 from .sidik import sidik
 from .ekstraktor import PEMBACA
 from .monum import arsip, rute as monum
@@ -24,6 +24,7 @@ DATA = Path(os.environ.get("PERSURATAN_DATA", AKAR.parent / "data"))
 BERKAS = DATA / "berkas"
 BERKAS.mkdir(parents=True, exist_ok=True)
 PEMBACA_AKTIF = os.environ.get("PERSURATAN_PEMBACA", "aturan")
+AI = DATA / "ai.json"
 MAKS_PDF = 25 * 1024 * 1024
 MAKS_FOTO = 10 * 1024 * 1024
 
@@ -89,6 +90,38 @@ def info():
 def simpan_pengaturan(isi: dict = Body(...)):
     tulis_json(DATA / "pengaturan.json", {k: str(isi.get(k, ""))[:100] for k in ("nama", "jabatan")})
     return {}
+
+
+@app.get("/api/ai")
+def status_ai():
+    return {**ai.status(AI), "pilihan_api": ai.MODEL_API}
+
+
+@app.put("/api/ai")
+def simpan_ai(isi: dict = Body(...)):
+    ai.simpan(AI, isi)
+    return status_ai()
+
+
+@app.get("/api/ai/lokal")
+def daftar_model():
+    return {"model": ai.model_lokal() or []}
+
+
+@app.post("/api/ai/tes")
+def tes_ai():
+    ai.tes(AI)
+    return {}
+
+
+@app.post("/api/berkas/{id}/ai")
+def bantu_ai(id: str, isi: dict = Body(...)):
+    d = baca_json(folder(id) / "data.json", {})
+    if ai.baca(AI)["cara"] == "api" and isi.get("setuju") is not True:
+        raise HTTPException(400, "Pengiriman isi surat ke API belum disetujui")
+    teks = "\n".join(b["teks"] for b in ocr.baris_teks(d["halaman"]))
+    usulan, ditolak = ai.bantu(AI, teks, d["isian"], list(jenis_dokumen()))
+    return {"usulan": usulan, "ditolak": ditolak}
 
 
 @app.get("/api/template")

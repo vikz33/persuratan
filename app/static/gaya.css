@@ -211,9 +211,27 @@ ul.daftar li div,.butir div{display:flex;flex-direction:column;min-width:0;font-
 [data-ikon=segar]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 11a8 8 0 00-14-4L4 9M4 4v5h5M4 13a8 8 0 0014 4l2-2M20 20v-5h-5'/%3E%3C/svg%3E")}
 [data-ikon=pesan]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4h16v12H9l-5 4z'/%3E%3C/svg%3E")}
 [data-ikon=panel]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2'/%3E%3Cpath d='M9 4v16'/%3E%3C/svg%3E")}
+[data-ikon=bintang]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z'/%3E%3C/svg%3E")}
 [data-ikon]::before,button.lipat::before{content:"";flex:none;width:1.15em;height:1.15em;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
 button.lipat::before{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E")}
 button.lipat[aria-expanded=true]::before{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")}
 header select{max-width:230px}
 header h1{margin-right:4px}
 header>#status{flex:1;min-width:0;margin:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* tombol geser untuk semua pilihan nyala/mati */
+input.togel{appearance:none;flex:none;position:relative;width:38px;height:22px;margin:0;padding:0;border-radius:11px;border:0;background:var(--garis2);cursor:pointer;transition:background .15s}
+input.togel::before{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0005;transition:transform .15s}
+input.togel:checked{background:var(--utama)}
+input.togel:checked::before{transform:translateX(16px)}
+#setel.kecil .butir.ai{display:block}
+#setel.kecil .butir.ai .ai-kepala{display:flex;flex-direction:row;justify-content:space-between;align-items:center;gap:12px}
+#setel.kecil .butir.ai #ai_isi{display:block;margin-top:12px;padding-top:12px;border-top:1px solid var(--garis)}
+#setel.kecil .butir.ai #w_api{display:block}
+#setel.kecil .butir.ai [hidden]{display:none}
+#setel.kecil .butir.ai .deret{display:flex;flex-direction:row;align-items:center;gap:10px;margin-top:8px}
+.dari-ai input,.dari-ai textarea,.dari-ai select{border-color:#8b5cf6;background:#8b5cf61f}
+.dari-ai>span::after{content:" · diisi AI, periksa";color:#8b5cf6;font-weight:600}
+.tag.ungu{background:#8b5cf626;color:#7c3aed}
+[data-tema=gelap] .tag.ungu{color:#c4b5fd}
+.catatan-ai{margin-top:3px;font-size:11px;color:#8b5cf6}

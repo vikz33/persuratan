@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Monum - Persuratan</title><link rel="stylesheet" href="gaya.css?v=10"><script src="tema.js"></script>
+<title>Monum - Persuratan</title><link rel="stylesheet" href="gaya.css?v=12"><script src="tema.js"></script>
 </head>
 <body>
 <header>
@@ -66,6 +66,7 @@
           <button id="x_konfirmasi" data-ikon="unduh">1. Unduh daftar konfirmasi untuk PT</button>
           <label class="tombol polos">2. Unggah jawaban PT<input id="jawaban" class="sembunyi" type="file" accept=".xlsx"></label>
           <span class="redup">lalu 3. verifikasi di bawah</span>
+          <button id="ai_uraian" data-ikon="bintang" class="polos" hidden>Cek uraian dengan AI</button>
         </div>
         <div class="deret aksi">
           <input type="search" id="nomor" placeholder="Cari nomor pendaftaran" aria-label="Cari nomor pendaftaran">
@@ -132,7 +133,7 @@
     <button data-h="hold" class="p-kuning" data-ikon="jam">Hold<kbd>5</kbd></button>
     <button data-h="batal" class="p-abu" data-ikon="larang">Dokumen batal<kbd>6</kbd></button>
   </div>
-  <div class="kaki-dialog"><button data-h="" class="polos">Hapus status</button><label class="lanjut"><input type="checkbox" id="k_lanjut"> Lanjut otomatis ke dokumen berikutnya</label><button id="k_tutup" class="polos">Tutup</button></div>
+  <div class="kaki-dialog"><button data-h="" class="polos">Hapus status</button><label class="lanjut"><input type="checkbox" role="switch" class="togel" id="k_lanjut"> Lanjut otomatis ke dokumen berikutnya</label><button id="k_tutup" class="polos">Tutup</button></div>
 </dialog>
 <dialog id="setel" tabindex="-1">
   <div class="setel-kepala"><h2>Pengaturan</h2><button type="button" id="s_tutup" class="ikon-saja" data-ikon="x" aria-label="Tutup"></button></div>
@@ -176,6 +177,8 @@
       </section>
       <section data-panel="aplikasi">
         <h3>Aplikasi</h3>
+        <div class="butir"><div><strong>Bantuan AI</strong><span class="redup">Diatur di Pengaturan halaman beranda.</span></div>
+          <a class="tombol polos" href="index.html">Ke beranda</a></div>
         <div class="butir"><div><strong>Format file IT</strong><span class="redup">Lupakan pilihan kolom yang tersimpan; unggahan berikutnya diperiksa lagi.</span></div>
           <button type="button" id="lupa" class="polos">Lupakan</button></div>
         <div class="butir"><div><strong>Tutup aplikasi</strong><span class="redup">Mematikan Persuratan di komputer ini. Data sudah tersimpan.</span></div>
@@ -206,6 +209,6 @@
 </dialog>
 <div id="sibuk" role="status" hidden><div><i></i><span></span></div></div>
 <div id="pesan" role="alert" hidden title="Klik untuk menutup"></div>
-<script src="monum.js?v=10"></script>
+<script src="monum.js?v=12"></script>
 </body>
 </html>

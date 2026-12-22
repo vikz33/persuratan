@@ -1,5 +1,6 @@
 """API modul Monum. Semua data disimpan di folder data/monum di komputer ini."""
 import gzip
+import hashlib
 import io
 import json
 import os
@@ -12,6 +13,7 @@ from pathlib import Path
 from fastapi import APIRouter, Body, File, HTTPException, UploadFile
 from fastapi.responses import Response
 
+from .. import ai
 from . import baca, ekspor, format_it, padan
 
 DATA = Path(os.environ.get("PERSURATAN_DATA", Path(__file__).parents[2] / "data"))
@@ -110,6 +112,56 @@ def hitung(periode, pt):
     return perusahaan["nama"], dok, ringkas, keputusan, data
 
 
+AI = DATA / "ai.json"
+MAKS_PASANGAN, PER_KIRIM = 300, 30
+
+
+def beda_uraian(dok):
+    """Semua pasangan uraian yang ditandai berbeda: (dokumen, baris IT, kunci, pasangan)."""
+    for d in dok:
+        for b in d["baris"]:
+            ceisa = " + ".join(x[0] for x in b["c"])
+            for x in b["i"]:
+                if ceisa and not x[3]:
+                    kunci = hashlib.sha1(json.dumps([ceisa, x[0]]).encode()).hexdigest()[:20]
+                    yield d, x, kunci, (ceisa, x[0])
+
+
+def tempel_ai(dok, nilai):
+    """Tambahkan penilaian AI untuk ditampilkan saja; keputusan petugas tidak disentuh."""
+    per_dok = {}
+    for d, x, kunci, _ in beda_uraian(dok):
+        v = nilai.get(kunci)
+        x.append(v)
+        per_dok.setdefault(d["kunci"], []).append(v)
+    for d in dok:
+        v = [x["nilai"] if x else None for x in per_dok.get(d["kunci"], [])]
+        # "sama" hanya kalau semua baris sudah dinilai sama.
+        d["ai"] = "beda" if "beda" in v else "ragu" if "ragu" in v else "sama" if v and None not in v else ""
+
+
+@router.post("/kerja/{periode}/{pt}/ai-uraian")
+def ai_uraian(periode: str, pt: str, isi: dict = Body(...)):
+    st = ai.status(AI)
+    if not st["aktif"] or not st["siap"]:
+        raise HTTPException(400, st["alasan"] or "Bantuan AI belum diaktifkan.")
+    if st["cara"] == "api" and isi.get("setuju") is not True:
+        raise HTTPException(400, "Pengiriman uraian ke API belum disetujui")
+    w = kerja(periode, pt)
+    _, dok, _, _, _ = hitung(periode, pt)
+    nilai = muat(w / "ai_uraian.json", {})
+    belum = list({k: p for _, _, k, p in beda_uraian(dok) if k not in nilai}.items())
+    masuk = 0
+    for n in range(0, min(len(belum), MAKS_PASANGAN), PER_KIRIM):
+        potong = belum[n:n + PER_KIRIM]
+        for (k, _), v in zip(potong, ai.nilai_uraian(AI, [p for _, p in potong])):
+            if v:
+                nilai[k] = v
+                masuk += 1
+        tulis(w / "ai_uraian.json", nilai)  # yang sudah dinilai tidak hilang kalau berikutnya gagal
+    return {"dinilai": masuk, "sisa": len(belum) - masuk}
+
+
 @router.get("/kerja/{periode}/{pt}")
 def lihat(periode: str, pt: str):
     w = kerja(periode, pt)
@@ -122,6 +174,7 @@ def lihat(periode: str, pt: str):
         return hasil
     _, dok, ringkas, keputusan, data = hitung(periode, pt)
     wajib = {k for r in ringkas for k in r["wajib"]}
+    tempel_ai(dok, muat(w / "ai_uraian.json", {}))
     for r in ringkas:
         semua = [d for d in dok if d["jenis"] == r["jenis"]]
         hasil["jenis"].append({"jenis": baca.nama_jenis(r["jenis"]), "ceisa": sum(d["ada_c"] for d in semua),
