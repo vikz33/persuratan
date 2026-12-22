@@ -146,7 +146,8 @@ $("#buka_setel").onclick = async () => {
     // Halaman sudah baru tetapi server masih yang lama (belum dijalankan ulang).
     $("#ai_aktif").checked = false;
     $("#ai_aktif").disabled = true;
-    status(e.message === "Not Found" || e.message === "Gagal" ? "Tutup lalu jalankan lagi aplikasinya untuk memakai Bantuan AI." : e.message);
+    $("#ai_isi").hidden = true;
+    status(e.message === "Not Found" ? "Tutup lalu jalankan lagi aplikasinya untuk memakai Bantuan AI." : `Bantuan AI tidak bisa dimuat (${e.message}). Tutup lalu jalankan lagi aplikasinya.`);
   }
 };
 $("#s_tutup").onclick = () => $("#setel").close();

@@ -39,10 +39,20 @@ _lokal = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
 def baca(berkas):
+    s = json.loads(json.dumps(BAWAAN))
     try:
-        return {**BAWAAN, **json.loads(berkas.read_text("utf-8"))}
-    except (OSError, ValueError):
-        return json.loads(json.dumps(BAWAAN))
+        s.update(json.loads(berkas.read_text("utf-8")))
+    except (OSError, ValueError, TypeError):
+        return s
+    # File dari versi pertama: satu kunci dan satu model, keduanya untuk Claude.
+    lama = s.pop("model_api", "")
+    if not isinstance(s["model"], dict):
+        s["model"] = {}
+    if lama:
+        s["model"].setdefault("anthropic", lama)
+    if not isinstance(s["kunci"], dict):
+        s["kunci"] = {"anthropic": s["kunci"]} if s["kunci"] else {}
+    return s
 
 
 def _alamat_sah(a):
