@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Monum - Persuratan</title><link rel="stylesheet" href="gaya.css?v=20"><script src="tema.js"></script>
+<title>Monum - Persuratan</title><link rel="stylesheet" href="gaya.css?v=28"><script src="tema.js"></script>
 </head>
 <body>
 <header>
@@ -19,16 +19,18 @@
       <span class="redup">Klik atau tarik file .xlsx ke sini</span></label>
   </section>
   <section class="panel" id="s_pt" hidden>
-    <div class="kepala-daftar">
-      <h2>Perusahaan diawasi</h2>
-      <input id="cari" list="semua_pt" placeholder="Tambah perusahaan: ketik nama" autocomplete="off">
-      <datalist id="semua_pt"></datalist>
-      <button id="tambah" data-ikon="tambah" class="polos">Tambah</button>
+    <datalist id="semua_pt"></datalist>
+    <div class="kotak-pt" data-ikon="gudang" id="baris_cari" hidden>
+      <input id="cari" placeholder="Ketik nama perusahaan, lalu klik namanya" aria-label="Tambah perusahaan diawasi" autocomplete="off">
+      <div id="saran" hidden></div>
     </div>
-    <p class="redup" id="daftar_kosong">Belum ada perusahaan. Ketik nama di kotak atas lalu klik Tambah.</p>
+    <div class="daftar-kosong" id="daftar_kosong">
+      <p class="redup">Belum ada perusahaan yang diawasi.</p>
+      <button type="button" id="tambah_awal" data-ikon="gudang">Tambah perusahaan</button>
+    </div>
     <div id="s_semua" hidden>
       <div class="gulir"><table><thead><tr><th>Perusahaan</th><th>File IT</th><th class="angka">Dokumen</th>
-        <th>Verifikasi</th><th>Monitoring umum</th><th class="aksi-pt">Aksi <button type="button" id="tanya" class="tanya" title="Arti simbol" aria-label="Arti simbol">?</button></th></tr></thead><tbody id="semua_isi"></tbody></table></div>
+        <th>Verifikasi</th><th>Monitoring umum</th><th class="aksi-pt">Aksi <button type="button" id="tanya" class="tanya" title="Arti simbol" aria-label="Arti simbol">?</button> <button type="button" id="buka_cari" class="ikon-saja" data-ikon="gudang" title="Tambah perusahaan" aria-label="Tambah perusahaan"></button></th></tr></thead><tbody id="semua_isi"></tbody></table></div>
     </div>
     <div class="deret aksi">
       <span class="deret" id="zip" hidden>
@@ -36,6 +38,7 @@
         <button data-semua="konfirmasi" class="polos">Semua daftar konfirmasi (zip)</button>
         <button data-semua="padanan" class="polos">Semua padanan (zip)</button>
       </span>
+      <button type="button" id="akurasi" data-ikon="grafik" class="polos">Akurasi IT-CEISA</button>
       <button type="button" id="hapus_semua_bawah" data-ikon="sampah" class="polos">Hapus semua data permanen</button>
     </div>
   </section>
@@ -91,22 +94,41 @@
     </section>
 
     <section class="panel" data-isi="umum">
-      <div class="deret">
-        <label class="tombol polos">Unggah / ganti template Word<input id="template" class="sembunyi" type="file" accept=".docx"></label>
+      <div class="kepala-umum">
         <span id="st_template" class="redup"></span>
+        <label class="tombol polos" data-ikon="unggah"><span id="t_template">Unggah template Word</span><input id="template" class="sembunyi" type="file" accept=".docx"></label>
+        <button id="salin" class="polos" type="button" hidden>Salin isian bulan lalu</button>
       </div>
-      <div id="f1" hidden style="margin-top:16px">
-        <div class="deret aksi"><button id="salin" class="polos" type="button">Salin isian bulan lalu</button>
-          <span class="redup">Yang kuning masih sama dengan bulan lalu, periksa sebelum diunduh.</span></div>
-        <form id="isian" class="kolom2">
-          <label class="f"><span>Tanggal pelaksanaan</span><input name="pelaksanaan" placeholder="22 - 28 Oktober 2026"></label>
-          <label class="f"><span>Tanggal akses CCTV</span><input name="tgl_cctv" placeholder="28 Oktober 2026"></label>
-          <label class="f"><span>Tanggal rekaman yang diputar ulang</span><input name="tgl_putar" placeholder="22 Oktober 2026"></label>
-          <label class="f"><span>Kesimpulan</span><select name="kesimpulan">
-            <option value="">Pilih…</option><option value="1">Telah sesuai</option>
-            <option value="2">Terdapat perbaikan data baru</option><option value="3">Terdapat ketidaksesuaian</option></select></label>
-          <label class="f"><span>Nomor check list yang tidak sesuai</span><input name="nomor_cek"></label>
+      <p class="redup" id="ket_salin" hidden>Yang kuning masih sama dengan bulan lalu, periksa sebelum diunduh.</p>
+      <div id="f1" hidden>
+        <form id="isian">
+          <div class="blok">
+            <h3>Waktu pelaksanaan</h3>
+            <div class="kolom-tgl">
+              <div class="f" data-rentang="pelaksanaan"><span>Pelaksanaan</span>
+                <div class="rentang"><input type="date" aria-label="Mulai"><em>s.d.</em><input type="date" aria-label="Selesai"></div></div>
+              <div class="f" data-rentang="tgl_cctv"><span>Akses CCTV</span><input type="date" aria-label="Tanggal akses CCTV"></div>
+              <div class="f" data-rentang="tgl_putar"><span>Rekaman yang diputar ulang</span><input type="date" aria-label="Tanggal rekaman"></div>
+            </div>
+            <input type="hidden" name="pelaksanaan"><input type="hidden" name="tgl_cctv"><input type="hidden" name="tgl_putar">
+            <p class="redup" id="tertulis"></p>
+          </div>
+          <div class="blok">
+            <h3>Kesimpulan</h3>
+            <div class="segmen">
+              <label><input type="radio" name="kesimpulan" value="1"><span>Telah sesuai</span></label>
+              <label><input type="radio" name="kesimpulan" value="2"><span>Ada perbaikan data baru</span></label>
+              <label><input type="radio" name="kesimpulan" value="3"><span>Tidak sesuai</span></label>
+            </div>
+            <label class="f" id="w_nomor" hidden><span>Nomor check list yang tidak sesuai</span><input name="nomor_cek"></label>
+          </div>
         </form>
+      </div>
+      <div class="blok">
+        <h3>Pejabat penanda tangan uji petik</h3>
+        <p class="redup">Berlaku untuk semua perusahaan. Tersimpan otomatis.</p>
+      </div>
+      <div id="f2" hidden>
         <h2 style="margin-top:12px">Foto dan tangkapan layar bulan ini</h2>
         <p class="redup">Bingkai hijau = sudah diganti. Lainnya masih gambar dari template.</p>
         <div class="foto" id="foto"></div>
@@ -151,19 +173,12 @@
   <div class="setel-kepala"><h2>Pengaturan</h2><button type="button" id="s_tutup" class="ikon-saja" data-ikon="x" aria-label="Tutup"></button></div>
   <div class="setel-isi">
     <nav>
-      <button type="button" data-setel="pejabat" data-ikon="orang">Pejabat</button>
       <button type="button" data-setel="cadangan" data-ikon="perisai">Cadangan</button>
       <button type="button" data-setel="sampah" data-ikon="sampah">Tempat sampah</button>
       <button type="button" data-setel="gabung" data-ikon="gabung">Gabung perusahaan</button>
       <button type="button" data-setel="aplikasi" data-ikon="setel">Aplikasi</button>
     </nav>
     <div class="setel-panel">
-      <section data-panel="pejabat">
-        <h3>Pejabat penanda tangan</h3>
-        <p class="redup">Dipakai di bagian tanda tangan uji petik. Tersimpan otomatis.</p>
-        <label class="f"><span>Nama pejabat</span><input id="p_nama"></label>
-        <label class="f"><span>Jabatan</span><input id="p_jabatan"></label>
-      </section>
       <section data-panel="cadangan">
         <h3>Cadangan data</h3>
         <p class="redup">Dibuat otomatis sekali sehari, 7 terakhir disimpan di komputer ini. Untuk berjaga kalau laptop rusak, unduh salinannya ke flashdisk atau drive lain.</p>
@@ -209,6 +224,13 @@
   <p class="redup">Tidak bisa dikembalikan lewat tempat sampah. File cadangan yang pernah kamu unduh sendiri tidak ikut terhapus.</p>
   <div class="kaki-dialog"><button type="button" id="h_batal" class="polos">Batal</button><button type="button" id="h_ya" class="bahaya">Hapus permanen</button></div>
 </dialog>
+<dialog id="ak" class="kecil">
+  <h2>Akurasi IT-CEISA</h2>
+  <p class="redup" id="ak_ket"></p>
+  <label class="pilihan"><input type="checkbox" role="switch" class="togel" id="ak_semua"> <strong>Pilih semua yang siap</strong></label>
+  <div id="ak_daftar"></div>
+  <div class="kaki-dialog"><button type="button" id="ak_tutup" class="polos">Tutup</button><button type="button" id="ak_lihat" data-ikon="cek">Pratinjau</button></div>
+</dialog>
 <div id="menu" class="menu-aksi" popover></div>
 <div id="bantuan" class="bantuan" popover>
   <strong>Arti simbol</strong>
@@ -249,6 +271,8 @@
 </dialog>
 <div id="sibuk" role="status" hidden><div><i></i><span></span></div></div>
 <div id="pesan" role="alert" hidden title="Klik untuk menutup"></div>
-<script src="monum.js?v=20"></script>
+<script src="pratinjau.js?v=28"></script>
+<script src="petugas.js?v=28"></script>
+<script src="monum.js?v=28"></script>
 </body>
 </html>

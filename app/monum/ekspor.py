@@ -530,6 +530,77 @@ def gambar_template(isi: bytes):
     return hasil
 
 
+def tanpa_sipp(doc):
+    """Buang halaman cek SIPP dan kalimat kesimpulan yang menyebutnya, kalau SIPP tidak dicek."""
+    isi = doc.element.body
+    for p in list(isi.iter(qn("w:p"))):
+        t = _semua_teks(p)
+        if p.getparent() is not isi and re.search(r"pkpu|pailit", t) and "sipp" in t:
+            sel = p.getparent()
+            sel.remove(p)
+            if sel.find(qn("w:p")) is None:  # sel tabel wajib punya paragraf
+                sel.append(sel.makeelement(qn("w:p"), {}))
+    anak = list(isi)
+    awal = next((i for i, e in enumerate(anak) if e.tag == qn("w:p") and re.search(r"pkpu|pailit", _semua_teks(e))), None)
+    if awal is None:
+        return doc
+    buang = []
+    for e in anak[awal:]:
+        if e.tag != qn("w:p") or next(e.iter(qn("w:sectPr")), None) is not None:
+            break
+        if re.search(r"playback|live\s*view|it\s*inventory", _semua_teks(e)):
+            break
+        buang.append(e)
+    # baris kosong dan pemisah halaman tepat sebelum judulnya, supaya tidak tersisa halaman kosong
+    for e in reversed(anak[:awal]):
+        if e.tag != qn("w:p") or _semua_teks(e) or next(e.iter(qn("a:blip")), None) is not None \
+                or next(e.iter(qn("w:sectPr")), None) is not None:
+            break
+        buang.append(e)
+    for e in buang:
+        isi.remove(e)
+    return doc
+
+
+# Tangkapan layar yang sama dipasang dua kali (kecil di formulir, besar di lampiran): satu unggahan saja.
+PASANGAN = (
+    ("Tangkapan layar pencatatan (1)", "IT Inventory (1)", "IT Inventory", "IT Inventory: Pemasukan", "poin 8"),
+    ("Tangkapan layar pencatatan (2)", "IT Inventory (2)", "IT Inventory", "IT Inventory: Pengeluaran", "poin 8"),
+    ("CCTV diakses online", "CCTV: Live View", "CCTV", "CCTV: Live View", "poin 15"),
+    ("Hasil rekaman CCTV", "CCTV: Playback", "CCTV", "CCTV: Playback", "poin 16"),
+)
+
+
+def kartu_gambar(gambar):
+    """Kartu unggah: n = posisi utama (versi lampiran bila ada), semua = posisi yang diisi."""
+    posisi = {g["label"]: n for n, g in enumerate(gambar)}
+    kartu, sudah = [], set()
+    for n, g in enumerate(gambar):
+        if n in sudah:
+            continue
+        k = {"n": n, "semua": [n], "grup": g["grup"], "label": g["label"], "ket": ""}
+        if g["label"].startswith("Cek perkara"):
+            k["grup"] = "Cek perkara"
+        for form, lampiran, grup, label, poin in PASANGAN:
+            if g["label"] in (form, lampiran):
+                semua = [posisi[x] for x in (lampiran, form) if x in posisi]
+                ket = f"Dipakai di {poin} dan lampiran" if len(semua) > 1 else ""
+                k = {"n": semua[0], "semua": semua, "grup": grup, "label": label, "ket": ket}
+                break
+        sudah.update(k["semua"])
+        kartu.append(k)
+    return kartu
+
+
+def sebar_foto(foto, kartu):
+    """Satu foto untuk semua posisi dalam kartunya; kalau keduanya terisi, versi lampiran yang dipakai."""
+    for k in kartu:
+        isi = next((foto[n] for n in k["semua"] if n in foto), None)
+        if isi is not None:
+            foto.update({n: isi for n in k["semua"]})
+    return foto
+
+
 def blob_gambar(isi: bytes, n: int):
     doc = Document(io.BytesIO(isi))
     bagian = doc.part.related_parts[gambar_template(isi)[n]["rid"]]

@@ -8,3 +8,4 @@ pillow
 opencv-python-headless
 openpyxl
 xlrd
+reportlab

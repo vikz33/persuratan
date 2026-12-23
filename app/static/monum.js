@@ -132,12 +132,12 @@ async function muat() {
     ...[...new Set(data.dok.flatMap((d) => d.masalah.length ? d.masalah : ["Cek uraian"]))].map((m) => el("option", { value: m }, m)));
   $("#saring").value = [...$("#saring").options].some((o) => o.value === jenis) ? jenis : "";
   gambarDaftar();
-  $("#st_template").textContent = data.template ? "Template tersimpan di komputer ini." : "Belum ada template untuk perusahaan ini.";
-  $("#f1").hidden = !data.template;
-  for (const k of $("#isian").elements) k.value = data.isian[k.name] || "";
-  tandaiSalinan();
-  $("#salin").disabled = !data.lalu;
-  $("#salin").textContent = data.lalu ? `Salin isian ${namaBulan(data.lalu)}` : "Belum ada isian bulan lalu";
+  $("#st_template").textContent = data.template ? "✓ Template tersimpan di komputer ini" : "Belum ada template untuk perusahaan ini.";
+  $("#t_template").textContent = data.template ? "Ganti template" : "Unggah template Word";
+  $("#f1").hidden = $("#f2").hidden = !data.template;
+  isiForm();
+  $("#salin").hidden = !data.lalu || !data.template;
+  $("#salin").textContent = data.lalu ? `Salin isian ${namaBulan(data.lalu)}` : "";
   gambarFoto();
   gambarLangkah();
   bukaTab(tab && kunciTab === basis() ? tab : data.berkas.length ? "verifikasi" : "it");
@@ -393,19 +393,29 @@ function linkSipp() {
       () => pesan(`"${kata}" tersalin, tempel di kotak cari SIPP`),
       () => pesan(`Gagal menyalin, ketik manual: ${kata}`, true)) });
 }
+function togelSipp() {
+  const t = el("input", { type: "checkbox", role: "switch", className: "togel", checked: data.sipp });
+  t.onchange = () => coba("Menyimpan…", async () => {
+    await api(`${basis()}/sipp`, { method: "PUT", json: { sertakan: t.checked } });
+    await muat();
+  });
+  return el("label", { className: "pilihan" }, t, data.sipp ? "Sertakan di laporan" : "Tidak disertakan");
+}
 function gambarFoto() {
   let grup = "";
-  $("#foto").replaceChildren(...data.gambar.flatMap((g, n) => {
-    const input = el("input", { type: "file", accept: "image/png,image/jpeg", hidden: true });
+  $("#foto").replaceChildren(...data.gambar.flatMap((g) => {
+    const n = g.n, input = el("input", { type: "file", accept: "image/png,image/jpeg", hidden: true });
     input.onchange = () => input.files[0] && coba("Mengganti gambar…", async () => {
       await api(`${basis()}/gambar/${n}`, { method: "PUT", body: form(input.files) });
       await muat();
     });
-    const kartu = el("figure", { className: data.salinan.foto.includes(n) ? "lama" : data.foto.includes(n) ? "baru" : "" },
+    const sipp = g.label.startsWith("Cek perkara"), mati = sipp && !data.sipp;
+    const kartu = el("figure", { className: mati ? "mati" : data.salinan.foto.includes(n) ? "lama" : data.foto.includes(n) ? "baru" : "" },
       el("img", { src: `${basis()}/gambar/${n}?v=${versi}`, alt: g.label, loading: "lazy" }),
       el("figcaption", {}, data.salinan.foto.includes(n) ? "Dari bulan lalu: " + g.label : g.label),
-      ...(g.label.startsWith("Cek perkara") ? [linkSipp()] : []),
-      el("label", { className: "tombol polos" }, "Ganti", input));
+      ...(g.ket ? [el("p", { className: "ket-kartu" }, g.ket)] : []),
+      ...(sipp ? [togelSipp()] : []),
+      ...(mati ? [] : [...(sipp ? [linkSipp()] : []), el("label", { className: "tombol polos" }, "Ganti", input)]));
     if (g.grup === grup) return [kartu];
     grup = g.grup;
     return [el("h3", { textContent: grup }), kartu];
@@ -414,15 +424,62 @@ function gambarFoto() {
 
 let antre = Promise.resolve();
 $("#isian").addEventListener("change", () => {
-  const url = `${basis()}/isian`, isi = Object.fromEntries(new FormData($("#isian")));
+  const url = `${basis()}/isian`, isi = { kesimpulan: "", ...Object.fromEntries(new FormData($("#isian"))) };
+  $("#w_nomor").hidden = isi.kesimpulan !== "3";
   antre = antre.then(() => api(url, { method: "PUT", json: isi })).then(async () => { data.isian = isi; gambarLangkah(); tandaiSalinan(); await muatSemua(); pesan("Tersimpan"); }, (e) => pesan(e.message, true));
 });
 $("#isian").onsubmit = (e) => e.preventDefault();
 const masihSama = () => Object.entries(data.salinan.isian).filter(([k, v]) => data.isian[k] === v).map(([k]) => k);
 function tandaiSalinan() {
   const sama = masihSama();
-  for (const k of $("#isian").elements) k.classList.toggle("lama", sama.includes(k.name));
+  for (const w of document.querySelectorAll("[data-rentang]"))
+    for (const k of w.querySelectorAll("input")) k.classList.toggle("lama", sama.includes(w.dataset.rentang));
+  $("#isian .segmen").classList.toggle("lama", sama.includes("kesimpulan"));
+  $("#isian").elements.nomor_cek.classList.toggle("lama", sama.includes("nomor_cek"));
+  $("#ket_salin").hidden = !sama.length && !data.salinan.foto.length;
 }
+// Tanggal dipilih lewat kalender, disimpan sebagai teks seperti yang tertulis di laporan.
+function teksTanggal(a, b) {
+  const [x, y] = [a || b, b || a].sort();
+  if (!x) return "";
+  const p = (v) => [+v.slice(8), BULAN[+v.slice(5, 7) - 1], v.slice(0, 4)];
+  const [h1, b1, t1] = p(x), [h2, b2, t2] = p(y);
+  if (x === y) return `${h1} ${b1} ${t1}`;
+  if (t1 !== t2) return `${h1} ${b1} ${t1} - ${h2} ${b2} ${t2}`;
+  return b1 === b2 ? `${h1} - ${h2} ${b2} ${t2}` : `${h1} ${b1} - ${h2} ${b2} ${t2}`;
+}
+function tanggalTeks(teks) {
+  const m = /^\s*(\d{1,2})(?:\s+([A-Za-z]+))?(?:\s+(\d{4}))?(?:\s*(?:-|–|s\.d\.)\s*(\d{1,2})(?:\s+([A-Za-z]+))?(?:\s+(\d{4}))?)?\s*$/.exec(teks || "");
+  if (!m) return [];
+  const [, h1, b1, t1, h2, b2, t2] = m;
+  const iso = (h, b, t) => {
+    const n = BULAN.findIndex((x) => x.toLowerCase() === (b || "").toLowerCase()) + 1;
+    return n && t ? `${t}-${String(n).padStart(2, "0")}-${h.padStart(2, "0")}` : "";
+  };
+  if (!h2) return [iso(h1, b1, t1)];
+  return [iso(h1, b1 || b2, t1 || t2), iso(h2, b2, t2)];
+}
+function isiForm() {
+  const f = $("#isian").elements;
+  for (const k of ["pelaksanaan", "tgl_cctv", "tgl_putar", "nomor_cek"]) f[k].value = data.isian[k] || "";
+  for (const r of document.querySelectorAll("#isian [name=kesimpulan]")) r.checked = r.value === data.isian.kesimpulan;
+  $("#w_nomor").hidden = data.isian.kesimpulan !== "3";
+  const gagal = [];
+  for (const w of document.querySelectorAll("[data-rentang]")) {
+    const teks = data.isian[w.dataset.rentang] || "", nilai = tanggalTeks(teks);
+    w.querySelectorAll("input").forEach((k, i) => (k.value = nilai[i] || nilai[0] || ""));
+    if (teks && !nilai[0]) gagal.push(teks);
+  }
+  $("#tertulis").textContent = gagal.length ? `Tertulis di laporan: ${gagal.join("; ")}` : "";
+  tandaiSalinan();
+}
+for (const w of document.querySelectorAll("[data-rentang]"))
+  for (const k of w.querySelectorAll("input"))
+    k.onchange = () => {
+      const semuaInput = [...w.querySelectorAll("input")];
+      if (semuaInput.some((x) => x.value && x.value < "2000")) return; // tahun masih diketik
+      $("#isian").elements[w.dataset.rentang].value = teksTanggal(semuaInput[0].value, semuaInput.at(-1).value);
+    };
 $("#salin").onclick = () => coba("Menyalin…", async () => {
   await antre;
   await api(`${basis()}/salin`, { method: "POST" });
@@ -477,7 +534,8 @@ function letakkan(m, tombol) {
 }
 $("#tanya").onclick = (e) => letakkan($("#bantuan"), e.currentTarget);
 addEventListener("scroll", () => { $("#menu").hidePopover(); $("#bantuan").hidePopover(); }, true);
-const unduhPt = (r, jenis) => coba("Menyusun file…", async () => {
+const BERTANDA = ["lengkap", "ujipetik"];
+const unduhPt = async (r, jenis) => (!BERTANDA.includes(jenis) || await petugas.siap()) && coba("Menyusun file…", async () => {
   await antre;
   if (jenis === "lengkap" || jenis === "ujipetik") {
     if (r.tidak && !confirm(`${r.nama}: ada ${r.tidak} dokumen TIDAK SESUAI. Pastikan kesimpulan laporannya sudah sesuai. Lanjut unduh?`)) return;
@@ -488,7 +546,7 @@ const unduhPt = (r, jenis) => coba("Menyusun file…", async () => {
 });
 
 for (const b of document.querySelectorAll("[data-semua]"))
-  b.onclick = () => coba("Menyusun file semua perusahaan…", async () => {
+  b.onclick = async () => (b.dataset.semua !== "lengkap" || await petugas.siap()) && coba("Menyusun file semua perusahaan…", async () => {
     await antre;
     const tidak = rekap.filter((r) => r.tidak);
     if (b.dataset.semua === "lengkap" && tidak.length && !confirm("Ada hasil TIDAK SESUAI di:\n" +
@@ -613,16 +671,41 @@ pilihBerkas("#pulihkan", ([f]) => coba("Memulihkan…", async () => {
   location.reload();
 }));
 $("#periode").onchange = (e) => coba("Memuat…", () => mulai(e.target.value));
-$("#tambah").onclick = () => coba("Menyimpan…", async () => {
-  const p = semua.find((x) => x.nama === $("#cari").value);
-  if (!p) throw new Error("Pilih nama dari daftar saran");
-  if (!diawasi.includes(p.kunci)) diawasi.push(p.kunci);
+// Ketik nama, klik saran: langsung masuk daftar.
+const cocokNama = () => {
+  const q = $("#cari").value.trim().toLowerCase();
+  return q ? semua.filter((x) => !diawasi.includes(x.kunci) && x.nama.toLowerCase().includes(q)).slice(0, 8) : [];
+};
+function gambarSaran() {
+  const hasil = cocokNama(), kotak = $("#saran");
+  kotak.hidden = !$("#cari").value.trim();
+  kotak.replaceChildren(...(hasil.length ? hasil.map((p) => el("button", { type: "button", onclick: () => tambahPt(p.kunci) }, p.nama))
+    : [el("span", { className: "redup" }, "Tidak ada di file master, atau sudah di daftar")]));
+}
+const tambahPt = (kunci) => coba("Menyimpan…", async () => {
+  if (!diawasi.includes(kunci)) diawasi.push(kunci);
   await api("/api/monum/diawasi", { method: "PUT", json: diawasi });
-  pt = p.kunci;
   $("#cari").value = "";
-  gambarPt();
+  $("#saran").hidden = true;
   await muat();
+  $("#cari").focus();
+  $("#saran").hidden = true;
 });
+function bukaCari(buka) {
+  $("#baris_cari").hidden = !buka;
+  $("#tambah_awal").hidden = buka;
+  $("#saran").hidden = true;
+  $("#cari").value = "";
+  if (buka) $("#cari").focus();
+}
+$("#buka_cari").onclick = () => bukaCari($("#baris_cari").hidden);
+$("#tambah_awal").onclick = () => bukaCari(true);
+$("#cari").oninput = $("#cari").onfocus = gambarSaran;
+$("#cari").onkeydown = (e) => {
+  if (e.key === "Escape") bukaCari(false);
+  if (e.key === "Enter" && cocokNama().length === 1) tambahPt(cocokNama()[0].kunci);
+};
+document.addEventListener("click", (e) => { if (!e.target.closest("#baris_cari, #buka_cari, #tambah_awal")) bukaCari(false); });
 const lepas = (r) => confirm(`Lepas ${r.nama} dari daftar yang diawasi?\n\nDatanya tetap tersimpan.`) && coba("Menyimpan…", async () => {
   diawasi = diawasi.filter((k) => k !== r.kunci);
   await api("/api/monum/diawasi", { method: "PUT", json: diawasi });
@@ -666,7 +749,7 @@ $("#acak").onclick = () => confirm("Pilih sampel baru secara acak?") && coba("Me
   await muat();
 });
 for (const jenis of ["padanan", "konfirmasi", "lengkap", "ujipetik"])
-  $(`#x_${jenis}`).onclick = () => coba("Menyusun file…", async () => {
+  $(`#x_${jenis}`).onclick = async () => (!BERTANDA.includes(jenis) || await petugas.siap()) && coba("Menyusun file…", async () => {
     await antre;
     const tidak = data.dok.filter((d) => d.keputusan?.hasil === "tidak");
     if ((jenis === "lengkap" || jenis === "ujipetik") && tidak.length && !confirm(
@@ -721,7 +804,7 @@ function bukaPanel(nama) {
   if (ISI_PANEL[nama]) coba("Memuat…", ISI_PANEL[nama]);
 }
 for (const b of document.querySelectorAll("[data-setel]")) b.onclick = () => bukaPanel(b.dataset.setel);
-$("#buka_setel").onclick = () => { $("#setel").showModal(); $("#setel").focus(); bukaPanel("pejabat"); };
+$("#buka_setel").onclick = () => { $("#setel").showModal(); $("#setel").focus(); bukaPanel("cadangan"); };
 $("#s_tutup").onclick = () => $("#setel").close();
 $("#kosongkan").onclick = () => confirm("Hapus permanen semua isi tempat sampah? Tidak bisa dikembalikan.") &&
   coba("Menghapus…", async () => { await api("/api/monum/sampah", { method: "DELETE" }); await ISI_PANEL.sampah(); });
@@ -744,10 +827,36 @@ $("#matikan").onclick = () => confirm("Tutup aplikasi Persuratan?") && coba("Men
 });
 
 (async () => {
-  const p = (await json("/api/info")).pejabat;
-  for (const k of ["nama", "jabatan"]) {
-    $(`#p_${k}`).value = p[k] || "";
-    $(`#p_${k}`).onchange = () => api("/api/pengaturan", { method: "PUT", json: { nama: $("#p_nama").value, jabatan: $("#p_jabatan").value } });
-  }
+  petugas.pasang();
   await coba("Memuat…", () => mulai());
 })().catch((e) => pesan(e.message, true));
+
+// Akurasi IT-CEISA: pilih perusahaan yang laporannya sudah siap
+const akPilihan = () => [...document.querySelectorAll("#ak_daftar input:checked")].map((x) => x.value);
+function akSegar() {
+  const boleh = [...document.querySelectorAll("#ak_daftar input:not(:disabled)")];
+  $("#ak_semua").checked = boleh.length > 0 && boleh.every((x) => x.checked);
+  $("#ak_semua").disabled = !boleh.length;
+  $("#ak_lihat").disabled = !akPilihan().length;
+}
+$("#akurasi").onclick = () => coba("Memeriksa…", async () => {
+  const d = await json(`/api/monum/akurasi/${periode}`);
+  $("#ak_ket").textContent = `Cluster ${d.cluster} (diubah di menu Data KB). Penanda tangan mengikuti data petugas.`;
+  $("#ak_daftar").replaceChildren(...d.baris.map((r) => el("label", { className: "pilihan" },
+    el("input", { type: "checkbox", role: "switch", className: "togel", value: r.kunci, checked: !r.alasan, disabled: !!r.alasan, onchange: akSegar }),
+    el("span", { className: r.alasan ? "redup" : "" }, r.alasan ? `${r.nama} (${r.alasan})` : r.nama))));
+  akSegar();
+  $("#ak").showModal();
+});
+$("#ak_semua").onchange = (e) => {
+  for (const x of document.querySelectorAll("#ak_daftar input:not(:disabled)")) x.checked = e.target.checked;
+  akSegar();
+};
+$("#ak_tutup").onclick = () => $("#ak").close();
+$("#ak_lihat").onclick = async () => await petugas.siap(["nama"]) && coba("Menyusun pratinjau…", async () => {
+  const dasar = `/api/monum/akurasi/${periode}`, pilih = akPilihan().join(",");
+  const r = await json(`${dasar}/pratinjau?pt=${pilih}`);
+  const ambil = (j) => () => coba("Menyusun file…", async () => unduh(await api(`${dasar}/${j}?pt=${pilih}`)));
+  $("#ak").close();
+  tampilPratinjau("Akurasi IT-CEISA", r.halaman, [["Unduh Excel", ambil("excel")], ["Unduh PDF", ambil("pdf")]], "Sama dengan PDF yang diunduh.");
+});

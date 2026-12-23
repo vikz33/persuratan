@@ -14,7 +14,8 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import ai, dokumen, ocr, online
+from . import ai, datakb, dokumen, ocr, online
+from .monum import akurasi
 from .sidik import sidik
 from .ekstraktor import PEMBACA
 from .monum import arsip, rute as monum
@@ -44,6 +45,8 @@ async def tolak_lintas_situs(request: Request, lanjut):
 
 
 app.include_router(monum.router)
+app.include_router(akurasi.router)
+app.include_router(datakb.router)
 app.include_router(online.router)
 arsip.mulai_rutin()
 online.mulai_rutin()  # cek versi baru saat server menyala
@@ -88,7 +91,8 @@ def info():
 
 @app.put("/api/pengaturan")
 def simpan_pengaturan(isi: dict = Body(...)):
-    tulis_json(DATA / "pengaturan.json", {k: str(isi.get(k, ""))[:100] for k in ("nama", "jabatan")})
+    lama = baca_json(DATA / "pengaturan.json", {})  # hanya yang dikirim yang berubah
+    tulis_json(DATA / "pengaturan.json", {**lama, **{k: str(isi[k])[:100] for k in ("nama", "jabatan", "nip") if k in isi}})
     return {}
 
 

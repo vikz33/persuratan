@@ -240,7 +240,7 @@ input.togel:checked::before{transform:translateX(16px)}
 [data-ikon=lepas]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M8 12h8'/%3E%3C/svg%3E")}
 .kepala-daftar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
 .kepala-daftar h2{margin:0 auto 0 0}
-.kepala-daftar input{width:min(300px,100%)}
+.kepala-daftar input:not(.togel){width:min(300px,100%)}
 #bilah_pt{margin-bottom:14px}#bilah_pt[hidden]{display:none}
 tr.bisa-buka{cursor:pointer}tr.bisa-buka:hover td{background:var(--muka2)}
 button.nama-pt{background:none;border:0;padding:0;color:var(--teks);font-weight:600;text-align:left}
@@ -261,3 +261,64 @@ button.tanya{width:20px;height:20px;padding:0;margin-left:4px;border-radius:50%;
 .bantuan i[data-ikon]{display:inline-flex}
 .foto h3{grid-column:1/-1;margin:8px 0 0;font-size:14px}
 .link-sipp{display:block;margin:0 0 8px;font-size:12px;color:var(--utama)}
+.foto figure.mati img,.foto figure.mati figcaption{opacity:.35;filter:grayscale(1)}
+.foto figure .pilihan{font-size:12px;margin:0 0 8px}
+.kepala-umum{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.kepala-umum #st_template{margin-right:auto}
+.blok{border:1px solid var(--garis);border-radius:12px;padding:14px 16px;margin-top:14px}
+.blok h3{margin:0 0 10px;font-size:14px}
+.blok>p.redup{margin:-4px 0 10px;font-size:12px}
+#tertulis:empty{display:none}
+.kolom-tgl{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px 16px}
+.kolom-tgl .f>span{display:block;font-size:12px;color:var(--redup);margin-bottom:3px}
+.kolom-tgl input[type=date]{width:100%;min-width:0}
+.rentang{display:flex;align-items:center;gap:6px}.rentang em{font-style:normal;font-size:12px;color:var(--redup)}
+input[type=date]{color-scheme:light}[data-tema=gelap] input[type=date]{color-scheme:dark}
+input.lama[type=date]{border-color:var(--kuning-gr);background:var(--kuning-bg)}
+.segmen{display:flex;flex-wrap:wrap;gap:8px}
+.segmen label{cursor:pointer}.segmen input{position:absolute;opacity:0;width:1px;height:1px}
+.segmen span{display:inline-block;padding:8px 14px;border:1px solid var(--garis2);border-radius:20px}
+.segmen input:checked+span{background:var(--utama);border-color:var(--utama);color:#fff}
+.segmen input:focus-visible+span{outline:2px solid var(--utama);outline-offset:2px}
+.segmen.lama input:checked+span{background:var(--kuning-bg);border-color:var(--kuning-gr);color:var(--kuning)}
+#w_nomor{margin:12px 0 0;max-width:360px}
+.ket-kartu{margin:-2px 0 8px;font-size:11px;color:var(--redup)}
+[data-ikon=tabel]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h16v14H4zM4 10h16M4 14.5h16M10 10v9'/%3E%3C/svg%3E")}
+.wadah.lebar{max-width:1500px}
+#seret{margin-bottom:12px}
+.catatan-gagal{white-space:pre-line;color:var(--merah);background:var(--merah-bg);border-radius:8px;padding:10px 12px;font-size:13px}
+table.kb th{text-align:center;white-space:nowrap}table.kb td{padding:5px 4px}
+table.kb td.pt{min-width:160px;padding-left:10px}table.kb td.pt .tag{display:table;margin-top:4px}#nama_baru{width:320px}
+table.kb input{width:54px;padding:5px 6px;text-align:right;font-size:12px}table.kb input.uang{width:134px}
+table.kb input.rapi,.tanda.rapi{border-color:var(--utama);background:var(--utama-lembut)}
+table.kb input.turun,.tanda.turun{border-color:var(--kuning-gr);background:var(--kuning-bg)}
+table.kb input.salah,.tanda.salah{border-color:var(--merah);background:var(--merah-bg)}
+table.kb input.kurang{border-style:dashed}
+.tanda{display:inline-block;width:12px;height:12px;border:1px solid;border-radius:3px;margin:0 4px 0 10px;vertical-align:-1px}
+table.kb th:last-child,table.kb td.aksi-pt{position:sticky;right:0;background:var(--muka)}table.kb thead th:last-child{z-index:1}table.kb td.aksi-pt button{margin-left:4px}
+table.kb th button.ikon-saja{margin-left:6px;vertical-align:middle}
+dialog#pratinjau{width:min(1200px,96vw)}
+#pratinjau .lembar{max-height:66vh;overflow:auto;background:var(--muka2);padding:10px;border-radius:10px}
+#pratinjau img{display:block;width:100%;height:auto;background:#fff;margin-bottom:10px}
+[data-ikon=gudang]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 21V9l9-5 9 5v12M7 21v-8h10v8M7 17h10'/%3E%3C/svg%3E")}
+.tombol-petugas{display:inline-flex;align-items:center;gap:8px;background:var(--muka);color:var(--teks);border:1px solid var(--garis);font-weight:600}
+.tombol-petugas:hover{background:var(--muka2)}
+.tombol-petugas::before{color:var(--utama)}
+.tombol-petugas span{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tombol-petugas.belum,.tombol-petugas.belum:hover{background:#f7c948;border-color:#e0ae1f;color:#3d2c00}
+.tombol-petugas.belum::before{color:#3d2c00}
+.kotak-pt{display:flex;align-items:center;gap:10px;width:min(440px,100%);height:44px;margin:0 0 10px auto;padding:0 14px;border:1px solid var(--garis);border-radius:10px;background:var(--muka);position:relative}
+.kotak-pt[hidden]{display:none}
+.kotak-pt::before{color:var(--utama)}
+.daftar-kosong{text-align:center;padding:26px 0}.daftar-kosong[hidden]{display:none}
+.pilih-daftar{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:0 0 10px;font-size:13px;cursor:pointer}
+.kotak-pt input:not(.togel){flex:1;min-width:0;border:0;background:none;outline:none;font-size:14px;color:var(--teks)}
+.kotak-pt:focus-within{border-color:var(--utama)}
+.pilih-daftar{cursor:pointer}
+#saran{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:5;display:flex;flex-direction:column;max-height:280px;overflow:auto;padding:6px;border:1px solid var(--garis);border-radius:10px;background:var(--muka);box-shadow:0 10px 30px #0004}
+#saran[hidden]{display:none}
+#saran button{justify-content:flex-start;background:none;border:0;color:var(--teks);text-align:left;font-weight:400}
+#saran button:hover{background:var(--muka2)}#saran span{padding:8px}
+th.aksi-pt button{vertical-align:middle;margin-left:6px}
+header .kanan{justify-content:flex-end}
+@media(min-width:1000px){header .kanan{flex-wrap:nowrap}}

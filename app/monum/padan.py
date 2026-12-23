@@ -224,7 +224,9 @@ def susun(dok, keputusan, benih):
         if not semua:
             continue
         hasil_k = {d["kunci"]: keputusan.get(d["kunci"], {}).get("hasil") for d in semua}
-        populasi = [d for d in semua if d["ada_c"] and hasil_k[d["kunci"]] != "batal"]
+        # Dokumen yang hanya ada di IT ikut dihitung setelah diverifikasi sesuai.
+        populasi = [d for d in semua if hasil_k[d["kunci"]] != "batal"
+                    and (d["ada_c"] or hasil_k[d["kunci"]] in ("sesuai", "catatan"))]
         # Pemeriksaan 100% ada di padanan; laporan mengambil 10% secara acak murni.
         acak = sorted(populasi, key=lambda d: hashlib.sha256(f"{benih}|{d['kunci']}".encode()).hexdigest())
         sampel = {d["kunci"] for d in acak[:jumlah_sampel(len(populasi))]}

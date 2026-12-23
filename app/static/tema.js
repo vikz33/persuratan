@@ -11,7 +11,7 @@
     nav.setAttribute("aria-label", "Menu utama");
     const halaman = location.pathname.split("/").pop() || "index.html";
     nav.innerHTML = '<a class="merek" href="index.html" data-ikon="beranda" title="Beranda" aria-label="Beranda"><span>Persuratan</span></a>' +
-      [["pembetulan.html", "surat", "Pembetulan"], ["monum.html", "grafik", "Monum"]]
+      [["pembetulan.html", "surat", "Pembetulan"], ["monum.html", "grafik", "Monum"], ["kb.html", "tabel", "Data KB"]]
         .map(([url, ikon, teks]) => `<a href="${url}" data-ikon="${ikon}" title="${teks}"${url === halaman ? ' aria-current="page"' : ""}><span>${teks}</span></a>`).join("") +
       '<button type="button" data-ikon="panel" title="Lebarkan atau ciutkan menu"><span>Ciutkan menu</span></button>';
     nav.querySelector("button").onclick = () => simpan("ciut", akar.classList.toggle("ciut") ? "1" : "0");

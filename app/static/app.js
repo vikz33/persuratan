@@ -268,13 +268,12 @@ $("#hapus").onclick = async () => {
   await api(`/api/berkas/${id}`, { method: "DELETE" });
   id = null; location.reload();
 };
-$("#unduh").onclick = async () => { await simpanSekarang(); location.href = `/api/berkas/${id}/word`; };
-for (const k of ["nama", "jabatan"]) $("#p_" + k).onchange = (e) => { pejabat[k] = e.target.value; api("/api/pengaturan", { method: "PUT", json: pejabat }); };
+petugas.pasang();
+$("#unduh").onclick = async () => { if (!await petugas.siap()) return; await simpanSekarang(); location.href = `/api/berkas/${id}/word`; };
 
 (async () => {
   const info = await api("/api/info");
   jenis = info.jenis; pejabat = info.pejabat;
-  $("#p_nama").value = pejabat.nama || ""; $("#p_jabatan").value = pejabat.jabatan || "";
   muatRiwayat();
   muatAi();
 })();

@@ -14,8 +14,8 @@ from .rute import DATA, M, cek, kerja, master, muat, router, tulis, unduhan
 OTOMATIS = DATA / "cadangan-otomatis"
 SAMPAH = M / "sampah"
 SIMPAN_CADANGAN, UMUR_SAMPAH = 7, 30  # berkas terakhir, hari
-BOLEH = re.compile(r"pengaturan\.json|lembar_analisis\.docx|monum/(diawasi|format|gabung|satuan)\.json|monum/template/[A-Z0-9]+\.docx|"
-                   r"monum/master/\d{4}-\d\d\.json\.gz|monum/kerja/\d{4}-\d\d/[A-Z0-9]+/"
+BOLEH = re.compile(r"pengaturan\.json|lembar_analisis\.docx|monum/(diawasi|format|gabung|satuan|sipp_mati)\.json|monum/template/[A-Z0-9]+\.docx|"
+                   r"kb/pengaturan\.json|kb/bulan/\d{4}-\d\d\.json|monum/master/\d{4}-\d\d\.json\.gz|monum/kerja/\d{4}-\d\d/[A-Z0-9]+/"
                    r"(it|keputusan|isian|salin)\.json|monum/kerja/\d{4}-\d\d/[A-Z0-9]+/foto/\d+\.img")
 
 
@@ -36,7 +36,7 @@ def _zip(tujuan):
 def cadangan_harian():
     """Satu cadangan per hari: keadaan saat aplikasi pertama kali jalan hari itu."""
     tujuan = OTOMATIS / f"cadangan-{date.today().isoformat()}.zip"
-    if tujuan.exists() or not any(n.startswith("monum/") for _, n in _isi()):
+    if tujuan.exists() or not any(n.startswith(("monum/", "kb/")) for _, n in _isi()):
         return
     OTOMATIS.mkdir(parents=True, exist_ok=True)
     sementara = tujuan.with_suffix(".tmp")
@@ -172,7 +172,7 @@ def bersihkan(isi: dict = Body(...)):
         for d in ("kerja", "master", "sampah", *(["template"] if template else [])):
             if (M / d).exists():
                 shutil.rmtree(M / d)
-        for f in ("diawasi", "gabung", "format", "satuan"):
+        for f in ("diawasi", "gabung", "format", "satuan", "sipp_mati"):
             (M / f"{f}.json").unlink(missing_ok=True)
         if cadangan and OTOMATIS.exists():
             shutil.rmtree(OTOMATIS)
@@ -184,6 +184,9 @@ def bersihkan(isi: dict = Body(...)):
             shutil.rmtree(w)
         if template:
             (M / "template" / f"{k}.docx").unlink(missing_ok=True)
+    mati = muat(M / "sipp_mati.json", [])
+    if mati:
+        tulis(M / "sipp_mati.json", [k for k in mati if k not in kunci])
     awas = muat(M / "diawasi.json", [])
     if awas:
         tulis(M / "diawasi.json", [k for k in awas if k not in kunci])

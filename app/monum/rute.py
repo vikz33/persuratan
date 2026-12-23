@@ -251,7 +251,11 @@ def lihat(periode: str, pt: str):
     hasil = {"berkas": [], "template": templat.exists(), "isian": muat(w / "isian.json", {}), "jenis": [], "dok": [],
              "foto": sorted(int(p.stem) for p in (w / "foto").glob("*.img")),
              "salinan": muat(w / "salin.json", {"isian": {}, "foto": []}), "lalu": bulan_lalu(periode, pt),
-             "gambar": [{"grup": g["grup"], "label": g["label"]} for g in ekspor.gambar_template(templat.read_bytes())] if templat.exists() else []}
+             "gambar": kartu_template(pt), "sipp": pt not in muat(M / "sipp_mati.json", [])}
+    terisi, salinan = set(hasil["foto"]), set(hasil["salinan"]["foto"])
+    hasil["foto"] = [k["n"] for k in hasil["gambar"] if terisi & set(k["semua"])]
+    hasil["salinan"]["foto"] = [k["n"] for k in hasil["gambar"] if salinan & set(k["semua"])
+                                and (hasil["sipp"] or not k["label"].startswith("Cek perkara"))]
     if not muat(w / "it.json", {}).get("berkas"):
         return hasil
     _, dok, ringkas, keputusan, data = hitung(periode, pt)
@@ -458,10 +462,22 @@ def unggah_template(pt: str, berkas: UploadFile = File(...)):
     return {}
 
 
+def kartu_template(pt):
+    templat = M / "template" / f"{pt}.docx"
+    return ekspor.kartu_gambar(ekspor.gambar_template(templat.read_bytes())) if templat.exists() else []
+
+
+def posisi_kartu(pt, n):
+    """Semua posisi gambar yang satu kartu dengan n, posisi utama dulu."""
+    return next((k["semua"] for k in kartu_template(pt) if n in k["semua"]), [n])
+
+
 @router.get("/kerja/{periode}/{pt}/gambar/{n}")
 def gambar(periode: str, pt: str, n: int):
-    baru = kerja(periode, pt) / "foto" / f"{n}.img"
-    if baru.exists():
+    folder = kerja(periode, pt) / "foto"
+    for baru in (folder / f"{i}.img" for i in posisi_kartu(pt, n)):
+        if not baru.exists():
+            continue
         isi = baru.read_bytes()
         return Response(isi, media_type="image/png" if isi.startswith(b"\x89PNG") else "image/jpeg")
     templat = M / "template" / f"{pt}.docx"
@@ -478,10 +494,12 @@ def ganti_gambar(periode: str, pt: str, n: int, berkas: UploadFile = File(...)):
         raise HTTPException(400, "Foto harus JPG/PNG, maksimal 10 MB")
     f = kerja(periode, pt) / "foto"
     f.mkdir(parents=True, exist_ok=True)
-    (f / f"{n}.img").write_bytes(isi)
+    semua = posisi_kartu(pt, n)
+    for i in semua:
+        (f / f"{i}.img").write_bytes(isi)
     salin = muat(f.parent / "salin.json")
-    if salin and n in salin["foto"]:
-        salin["foto"].remove(n)
+    if salin and set(semua) & set(salin["foto"]):
+        salin["foto"] = [i for i in salin["foto"] if i not in semua]
         tulis(f.parent / "salin.json", salin)
     return {}
 
@@ -517,6 +535,17 @@ def salin_isian(periode: str, pt: str):
     return {"dari": lalu}
 
 
+@router.put("/kerja/{periode}/{pt}/sipp")
+def atur_sipp(periode: str, pt: str, isi: dict = Body(...)):
+    """Disimpan per perusahaan, berlaku juga untuk bulan berikutnya."""
+    kerja(periode, pt)
+    mati = set(muat(M / "sipp_mati.json", [])) - {pt}
+    if isi.get("sertakan") is False:
+        mati.add(pt)
+    tulis(M / "sipp_mati.json", sorted(mati))
+    return {}
+
+
 @router.get("/ringkasan/{periode}")
 def ringkasan(periode: str):
     daftar = master(periode)
@@ -528,7 +557,12 @@ def ringkasan(periode: str):
              "terisi": bool(muat(w / "isian.json", {}).get("pelaksanaan")),
              "tersimpan": w.is_dir(), "unduh": []}
         salin, isian = muat(w / "salin.json", {"isian": {}, "foto": []}), muat(w / "isian.json", {})
-        r["lama"] = len(salin["foto"]) + sum(isian.get(k) == v for k, v in salin["isian"].items())
+        foto_lama = salin["foto"]
+        if foto_lama and r["template"]:
+            sipp = pt not in muat(M / "sipp_mati.json", [])
+            foto_lama = [k["n"] for k in kartu_template(pt) if set(k["semua"]) & set(foto_lama)
+                         and (sipp or not k["label"].startswith("Cek perkara"))]
+        r["lama"] = len(foto_lama) + sum(isian.get(k) == v for k, v in salin["isian"].items())
         r["file"] = len(muat(w / "it.json", {}).get("berkas", {}))
         if r["ada"] and r["file"]:
             _, dok, ringkas, keputusan, _ = hitung(periode, pt)
@@ -560,6 +594,16 @@ def unduh_semua(periode: str, jenis: str):
                 continue
             z.writestr(re.search(r'filename="(.+)"', berkas.headers["content-disposition"])[1], berkas.body)
             n += 1
+        if jenis == "lengkap" and n:
+            from . import akurasi  # impor di sini: akurasi memakai modul ini
+            siap = ",".join(x["kunci"] for x in akurasi.daftar(periode) if not x["alasan"])
+            for bentuk in ("excel", "pdf"):
+                try:
+                    berkas = akurasi.unduh(periode, bentuk, siap)
+                except HTTPException as e:
+                    lewat.append(f"Akurasi IT-CEISA ({bentuk}): {e.detail}")
+                    continue
+                z.writestr(re.search(r'filename="(.+)"', berkas.headers["content-disposition"])[1], berkas.body)
         if lewat:
             z.writestr("Tidak dibuat.txt", "\r\n".join(lewat))
     if not n:
@@ -594,7 +638,10 @@ def ekspor_berkas(periode: str, pt: str, jenis: str):
             raise HTTPException(400, "Template Monitoring Umum perusahaan ini belum diunggah")
         w = kerja(periode, pt)
         foto = {int(p.stem): p.read_bytes() for p in (w / "foto").glob("*.img")}
+        ekspor.sebar_foto(foto, kartu_template(pt))
         doc, _ = ekspor.fase1(templat.read_bytes(), periode, muat(w / "isian.json", {}), ringkas, foto)
+        if pt in muat(M / "sipp_mati.json", []):
+            ekspor.tanpa_sipp(doc)
         doc = ekspor.laporan(doc, nama, periode, dok, ringkas, keputusan, pejabat())
         return unduhan(ekspor.ke_bytes(doc), DOCX, f"Monum {judul} {periode}.docx")
     raise HTTPException(404)
