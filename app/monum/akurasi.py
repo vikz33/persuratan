@@ -9,7 +9,7 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from .. import pratinjau
 from ..datakb import BULAN, setelan
 from .baca import nama_jenis
-from .rute import M, XLSX, hitung, kerja, master, muat, unduhan
+from .rute import M, XLSX, hitung, kerja, master, muat, pejabat, unduhan
 
 router = APIRouter(prefix="/api/monum/akurasi")
 BAGIAN = [("JUMLAH DOKUMEN PEMASUKAN", ["1.6", "2.3", "2.4", "2.6.2", "2.7 IN", "3.3", "4.0"], "70AD47"),
@@ -190,7 +190,7 @@ def unduh(periode: str, jenis: str, pt: str = ""):
     if jenis not in ("excel", "pdf", "pratinjau"):
         raise HTTPException(404, "Tidak dikenal")
     judul, baris, nama = susun(periode, pt)
-    penanda = setelan()["pbc"]
+    penanda = pejabat()["nama"]
     if jenis == "pratinjau":
         return pratinjau.halaman(pdf(judul, baris, penanda))
     if jenis == "excel":

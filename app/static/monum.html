@@ -2,14 +2,14 @@
 <html lang="id">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Monum - Persuratan</title><link rel="stylesheet" href="gaya.css?v=28"><script src="tema.js"></script>
+<title>Monum - Persuratan</title><link rel="stylesheet" href="gaya.css?v=36"><script src="tema.js"></script>
 </head>
 <body>
 <header>
   <h1>Monum</h1>
   <span class="kanan">
-    <label id="w_periode" hidden>Bulan data <select id="periode"></select></label>
-    <label class="tombol" data-ikon="unggah">Unggah master<input id="master" class="sembunyi" type="file" accept=".xlsx"></label>
+    <label id="w_periode" hidden><select id="periode" title="Bulan data" aria-label="Bulan data"></select></label>
+    <label class="tombol" id="w_master" data-ikon="unggah" title="Unggah file master CEISA">Unggah master<input id="master" class="sembunyi" type="file" accept=".xlsx"></label>
     <button id="buka_setel" class="ikon-saja" type="button" data-ikon="setel" title="Pengaturan" aria-label="Pengaturan"></button>
   </span>
 </header>
@@ -140,6 +140,7 @@
       <p id="syarat"></p>
       <div class="deret">
         <button id="x_lengkap" data-ikon="unduh">Unduh Monum lengkap (Word)</button>
+        <button id="x_umum" data-ikon="unduh" class="polos">Unduh monitoring umum saja (Word)</button>
         <button id="x_ujipetik" data-ikon="unduh" class="polos">Unduh uji petik saja (Excel)</button>
       </div>
     </section>
@@ -271,8 +272,8 @@
 </dialog>
 <div id="sibuk" role="status" hidden><div><i></i><span></span></div></div>
 <div id="pesan" role="alert" hidden title="Klik untuk menutup"></div>
-<script src="pratinjau.js?v=28"></script>
-<script src="petugas.js?v=28"></script>
-<script src="monum.js?v=28"></script>
+<script src="pratinjau.js?v=36"></script>
+<script src="petugas.js?v=36"></script>
+<script src="monum.js?v=36"></script>
 </body>
 </html>

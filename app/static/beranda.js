@@ -136,7 +136,18 @@ $("#ai_tes").onclick = async () => {
     $("#ai_tes").disabled = false;
   }
 };
+async function gambarMesin(r) {
+  const ada = Object.entries(r.ada);
+  $("#b_pdf").hidden = !ada.length;
+  $("#mesin_pdf").replaceChildren(new Option("Otomatis", ""), ...ada.map(([v, t]) => new Option(t, v)));
+  $("#mesin_pdf").value = r.pilih;
+}
+$("#mesin_pdf").onchange = async (e) => {
+  const r = await fetch("/api/mesin-pdf", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pilih: e.target.value }) });
+  if (r.ok) gambarMesin(await r.json());
+};
 $("#buka_setel").onclick = async () => {
+  fetch("/api/mesin-pdf").then((r) => r.ok && r.json()).then((r) => r && gambarMesin(r));
   status("");
   $("#setel").showModal();
   $("#setel").focus();

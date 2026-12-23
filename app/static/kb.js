@@ -132,8 +132,9 @@ $("#unduh").onclick = async () => await petugas.siap(["nama", "nip"]) && coba("M
   await antre;
   const p = periode, r = await (await api(`/api/kb/${p}/pratinjau`)).json();
   const kurang = data.baris.filter((x) => x.ada && KOLOM.some((c) => x.nilai[c] === null)).map((x) => x.nama);
-  tampilPratinjau(`Data Kawasan Berikat ${namaBulan(p)}`, r.halaman, [["Unduh Excel", () => coba("Menyusun Excel…", () => unduh(`/api/kb/${p}/excel`))]],
-    kurang.length ? `Masih ada kolom kosong atau tidak terbaca: ${kurang.join(", ")}.` : "Isi dan susunan Excel. Huruf dan lebar kolom di Excel bisa sedikit berbeda.");
+  tampilPratinjau(`Data Kawasan Berikat ${namaBulan(p)}`, r.halaman, [["Unduh Excel", () => coba("Menyusun Excel…", () => unduh(`/api/kb/${p}/excel`))], ["Unduh PDF", () => coba("Menyusun PDF…", () => unduh(`/api/kb/${p}/pdf`))]],
+    kurang.length ? `Masih ada kolom kosong atau tidak terbaca: ${kurang.join(", ")}.` : "Isi dan susunan Excel. Huruf dan lebar kolom di Excel bisa sedikit berbeda.",
+    async () => (await (await api(`/api/kb/${p}/pratinjau`)).json()).halaman);
 });
 $("#template").onclick = () => coba("Menyiapkan template…", () => unduh(`/api/kb/${periode}/template`));
 $("#periode").onchange = (e) => {
@@ -145,4 +146,4 @@ $("#periode").onchange = (e) => {
 const kini = new Date();
 periode = $("#periode").value = `${kini.getFullYear()}-${String(kini.getMonth() + 1).padStart(2, "0")}`;
 coba("Memuat…", muat);
-petugas.pasang({ nip: true, sesudah: () => coba("Memuat…", muat) });
+petugas.pasang("kb");

@@ -571,7 +571,7 @@ def ringkasan(periode: str):
             r["hold"] = sum(keputusan.get(d["kunci"], {}).get("hasil") == "hold" for d in dok)
             r["tidak"] = sum(keputusan.get(d["kunci"], {}).get("hasil") == "tidak" for d in dok)
             if not r["belum"]:
-                r["unduh"] += (["lengkap"] if r["template"] else []) + ["ujipetik"]
+                r["unduh"] += (["lengkap", "umum"] if r["template"] else []) + ["ujipetik"]
             r["unduh"].append("padanan")
             if any(d["masalah"] and keputusan.get(d["kunci"], {}).get("hasil") in (None, "konfirmasi", "hold") for d in dok):
                 r["unduh"].append("konfirmasi")
@@ -612,7 +612,8 @@ def unduh_semua(periode: str, jenis: str):
 
 
 def pejabat():
-    return muat(DATA / "pengaturan.json", {})
+    from ..pejabat import penanda  # impor di sini: modul itu memakai muat/tulis dari sini
+    return penanda("monum")
 
 
 @router.get("/kerja/{periode}/{pt}/ekspor/{jenis}")
@@ -632,7 +633,7 @@ def ekspor_berkas(periode: str, pt: str, jenis: str):
     if jenis == "ujipetik":
         isi = ekspor.uji_excel(nama, periode, dok, ringkas, keputusan, pejabat())
         return unduhan(isi, XLSX, f"Uji Petik {judul} {periode}.xlsx")
-    if jenis == "lengkap":
+    if jenis in ("lengkap", "umum"):  # umum = halaman monitoring umum saja, tanpa uji petik
         templat = M / "template" / f"{pt}.docx"
         if not templat.exists():
             raise HTTPException(400, "Template Monitoring Umum perusahaan ini belum diunggah")
@@ -642,6 +643,8 @@ def ekspor_berkas(periode: str, pt: str, jenis: str):
         doc, _ = ekspor.fase1(templat.read_bytes(), periode, muat(w / "isian.json", {}), ringkas, foto)
         if pt in muat(M / "sipp_mati.json", []):
             ekspor.tanpa_sipp(doc)
-        doc = ekspor.laporan(doc, nama, periode, dok, ringkas, keputusan, pejabat())
-        return unduhan(ekspor.ke_bytes(doc), DOCX, f"Monum {judul} {periode}.docx")
+        if jenis == "lengkap":
+            doc = ekspor.laporan(doc, nama, periode, dok, ringkas, keputusan, pejabat())
+        label = "Monum" if jenis == "lengkap" else "Monitoring Umum"
+        return unduhan(ekspor.ke_bytes(doc), DOCX, f"{label} {judul} {periode}.docx")
     raise HTTPException(404)

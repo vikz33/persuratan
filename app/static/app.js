@@ -1,6 +1,6 @@
 "use strict";
 const $ = (s) => document.querySelector(s);
-let id = null, data = null, isian = null, aktif = null, pejabat = {}, jenis = [], antrean = Promise.resolve(), tunda;
+let id = null, data = null, isian = null, aktif = null, jenis = [], antrean = Promise.resolve(), tunda;
 
 async function api(url, opsi = {}) {
   if (opsi.json !== undefined) {
@@ -268,12 +268,51 @@ $("#hapus").onclick = async () => {
   await api(`/api/berkas/${id}`, { method: "DELETE" });
   id = null; location.reload();
 };
-petugas.pasang();
-$("#unduh").onclick = async () => { if (!await petugas.siap()) return; await simpanSekarang(); location.href = `/api/berkas/${id}/word`; };
+petugas.pasang("pembetulan");
+let bisaPdf = false;
+const NAMA_UNDUH = { word: "Word", pdf: "PDF" };
+async function unduh(jenisFile) {
+  status(`Menyusun ${NAMA_UNDUH[jenisFile]}…`);
+  try {
+    const r = await fetch(`/api/berkas/${id}/${jenisFile}`);
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+    const nama = /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition"))[1];
+    const a = el("a", { href: URL.createObjectURL(await r.blob()), download: nama });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    status(`${nama} diunduh.`);
+  } catch (e) { status(e.message); }
+}
+// selama masih ada tanda merah, PDF dikunci
+async function halamanPratinjau() {
+  const r = await api(`/api/berkas/${id}/pratinjau`);
+  if (!r.belum.length) return { halaman: r.halaman };
+  return { halaman: r.halaman, kunci: ["Unduh PDF"], catatan: `PDF terkunci. Masih merah: ${r.belum.join(", ")}.` };
+}
+$("#unduh").onclick = async () => {
+  if (!await petugas.siap()) return;
+  await simpanSekarang();
+  if (!bisaPdf) return unduh("word"); // tanpa Word/LibreOffice: tidak ada pratinjau
+  const b = $("#unduh");
+  b.disabled = true;
+  status("Menyusun pratinjau…");
+  const word = ["Unduh Word", () => unduh("word")];
+  try {
+    const halaman = await halamanPratinjau();
+    status("");
+    tampilPratinjau("Lembar analisis", halaman, [word, ["Unduh PDF", () => unduh("pdf")]],
+      "Huruf dan pindah halaman bisa sedikit berbeda dari Microsoft Word.", halamanPratinjau);
+  } catch (e) {
+    status("");
+    tampilPratinjau("Lembar analisis", [], [word], `Pratinjau tidak bisa dibuat: ${e.message}`);
+  } finally { b.disabled = false; }
+};
 
 (async () => {
   const info = await api("/api/info");
-  jenis = info.jenis; pejabat = info.pejabat;
+  jenis = info.jenis;
+  bisaPdf = info.pdf;
+  if (bisaPdf) { $("#unduh").textContent = "Pratinjau"; $("#unduh").dataset.ikon = "mata"; }
   muatRiwayat();
   muatAi();
 })();

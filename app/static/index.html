@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Persuratan</title><link rel="stylesheet" href="gaya.css?v=23"><script src="tema.js"></script>
+<title>Persuratan</title><link rel="stylesheet" href="gaya.css?v=36"><script src="tema.js"></script>
 </head>
 <body>
 <header><h1>Persuratan</h1><span class="kanan"><button type="button" id="buka_setel" class="ikon-saja" data-ikon="setel" title="Pengaturan" aria-label="Pengaturan"></button></span></header>
@@ -44,6 +44,8 @@
     <div class="butir"><div><strong>Versi aplikasi</strong><span class="redup" id="versi"></span></div></div>
     <div class="butir"><div><strong>Template Pembetulan</strong><span class="redup" id="st_template"></span></div>
       <label class="tombol polos" data-ikon="unggah">Impor<input id="impor" type="file" accept=".docx" class="sembunyi"></label></div>
+    <div class="butir" id="b_pdf" hidden><div><strong>Mesin PDF</strong><span class="redup">Pengubah lembar analisis menjadi PDF.</span></div>
+      <select id="mesin_pdf" aria-label="Mesin PDF"></select></div>
     <div class="butir ai">
       <div class="ai-kepala"><div><strong>Bantuan AI</strong><span class="redup">Dipakai di Pembetulan dan Monum.</span></div>
         <input type="checkbox" role="switch" class="togel" id="ai_aktif" aria-label="Bantuan AI"></div>
@@ -65,6 +67,6 @@
     <p id="status" role="status"></p>
   </div>
 </dialog>
-<script src="beranda.js?v=15"></script>
+<script src="beranda.js?v=36"></script>
 </body>
 </html>

@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import ai, datakb, dokumen, ocr, online
+from . import ai, datakb, dokumen, konversi, ocr, online, pejabat, pratinjau
 from .monum import akurasi
 from .sidik import sidik
 from .ekstraktor import PEMBACA
@@ -26,6 +26,7 @@ BERKAS = DATA / "berkas"
 BERKAS.mkdir(parents=True, exist_ok=True)
 PEMBACA_AKTIF = os.environ.get("PERSURATAN_PEMBACA", "aturan")
 AI = DATA / "ai.json"
+MESIN_PDF = DATA / "pdf.json"
 MAKS_PDF = 25 * 1024 * 1024
 MAKS_FOTO = 10 * 1024 * 1024
 
@@ -47,6 +48,7 @@ async def tolak_lintas_situs(request: Request, lanjut):
 app.include_router(monum.router)
 app.include_router(akurasi.router)
 app.include_router(datakb.router)
+app.include_router(pejabat.router)
 app.include_router(online.router)
 arsip.mulai_rutin()
 online.mulai_rutin()  # cek versi baru saat server menyala
@@ -86,14 +88,7 @@ def jenis_dokumen():
 
 @app.get("/api/info")
 def info():
-    return {"jenis": list(jenis_dokumen()), "pejabat": baca_json(DATA / "pengaturan.json", {})}
-
-
-@app.put("/api/pengaturan")
-def simpan_pengaturan(isi: dict = Body(...)):
-    lama = baca_json(DATA / "pengaturan.json", {})  # hanya yang dikirim yang berubah
-    tulis_json(DATA / "pengaturan.json", {**lama, **{k: str(isi[k])[:100] for k in ("nama", "jabatan", "nip") if k in isi}})
-    return {}
+    return {"jenis": list(jenis_dokumen()), "pdf": konversi.tersedia()}
 
 
 @app.get("/api/ai")
@@ -236,17 +231,65 @@ def kosongkan_foto(id: str):
     return {}
 
 
-@app.get("/api/berkas/{id}/word")
-def word(id: str):
+def lembar(id: str, belum: list | None = None):
+    """(isi .docx, nama berkas tanpa akhiran) untuk satu surat."""
     f = folder(id)
     if not dokumen.template():
         raise HTTPException(400, "Template lembar analisis belum diimpor (tombol di halaman awal)")
     isian = baca_json(f / "data.json", {})["isian"]
-    hasil = dokumen.buat(isian, jenis_dokumen(), baca_json(DATA / "pengaturan.json", {}),
-                         [p.read_bytes() for p in sorted(f.glob("foto-*"))])
+    hasil = dokumen.buat(isian, jenis_dokumen(), pejabat.penanda("pembetulan"),
+                         [p.read_bytes() for p in sorted(f.glob("foto-*"))], belum)
     pt = re.sub(r"[^A-Za-z0-9 ]", "", isian.get("perusahaan", "")).strip() or "tanpa nama"
-    return Response(hasil, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                    headers={"Content-Disposition": f'attachment; filename="Lembar Analisis {pt}.docx"'})
+    return hasil, f"Lembar Analisis {pt}"
+
+
+def lembar_pdf(isi: bytes):
+    try:
+        return konversi.ke_pdf(isi, baca_json(MESIN_PDF, {}).get("pilih", ""))
+    except RuntimeError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.get("/api/mesin-pdf")
+def mesin_pdf():
+    ada = konversi.mesin()
+    pilih = baca_json(MESIN_PDF, {}).get("pilih", "")
+    return {"pilih": pilih if pilih in ada else "", "ada": ada}
+
+
+@app.put("/api/mesin-pdf")
+def pilih_mesin_pdf(isi: dict = Body(...)):
+    pilih = isi.get("pilih", "")
+    if pilih and pilih not in konversi.mesin():
+        raise HTTPException(400, "Mesin PDF itu tidak terpasang di komputer ini")
+    MESIN_PDF.write_text(json.dumps({"pilih": pilih}), encoding="utf-8")
+    return mesin_pdf()
+
+
+def unduhan(isi: bytes, nama: str, tipe: str):
+    return Response(isi, media_type=tipe, headers={"Content-Disposition": f'attachment; filename="{nama}"'})
+
+
+@app.get("/api/berkas/{id}/word")
+def word(id: str):
+    isi, nama = lembar(id)
+    return unduhan(isi, f"{nama}.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+
+
+@app.get("/api/berkas/{id}/pdf")
+def unduh_pdf(id: str):
+    belum = []
+    isi, nama = lembar(id, belum)
+    if belum:
+        raise HTTPException(400, f"PDF belum bisa diunduh, masih merah: {', '.join(belum)}.")
+    return unduhan(lembar_pdf(isi), f"{nama}.pdf", "application/pdf")
+
+
+@app.get("/api/berkas/{id}/pratinjau")
+def lihat(id: str):
+    belum = []
+    isi, _ = lembar(id, belum)
+    return {**pratinjau.halaman(lembar_pdf(isi)), "belum": belum}
 
 
 app.mount("/", StaticFiles(directory=AKAR / "static", html=True))

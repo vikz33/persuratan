@@ -8,7 +8,7 @@ from fastapi import APIRouter, Body, File, HTTPException, UploadFile
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Protection, Side
 
-from . import pratinjau
+from . import pejabat, pratinjau
 from .monum.rute import DATA, M, XLSX, master, muat, tulis, unduhan
 
 KB = DATA / "kb"
@@ -139,12 +139,8 @@ def setelan():
     s = {"judul": JUDUL, "cluster": "CAK-12", "pbc": "", "nip": "", "pakai_monum": False, "daftar": [],
          **muat(KB / "pengaturan.json", {})}
     s["judul"] = s["judul"].replace("{cluster}", s["cluster"])
-    pejabat = muat(DATA / "pengaturan.json", {})  # nama dan NIP satu untuk semua menu
-    lama = {k: s[asal] for k, asal in (("nama", "pbc"), ("nip", "nip")) if s[asal] and k not in pejabat}
-    if lama:
-        pejabat |= lama
-        tulis(DATA / "pengaturan.json", pejabat)
-    s["pbc"], s["nip"] = pejabat.get("nama", ""), pejabat.get("nip", "")
+    ttd = pejabat.penanda("kb")
+    s["pbc"], s["nip"] = ttd["nama"], ttd["nip"]
     return s
 
 
@@ -154,7 +150,8 @@ def pola_judul(judul, cluster):
 
 
 def simpan_setelan(s):
-    tulis(KB / "pengaturan.json", {**s, "judul": pola_judul(s["judul"], s["cluster"])})
+    isi = {k: v for k, v in s.items() if k not in ("pbc", "nip")}  # penanda tangan diatur di pejabat.py
+    tulis(KB / "pengaturan.json", {**isi, "judul": pola_judul(s["judul"], s["cluster"])})
 
 
 def bulan(periode):
@@ -224,21 +221,14 @@ def ubah_setelan(isi: dict = Body(...)):
         cluster = " ".join(str(isi["cluster"]).split())[:30] or "CAK-12"
         s["judul"] = pola_judul(s["judul"], s["cluster"]).replace("{cluster}", cluster)
         s["cluster"] = cluster
-    for k in ("judul", "pbc", "nip"):
-        if k in isi:
-            s[k] = str(isi[k]).strip()[:200]
+    if "judul" in isi:
+        s["judul"] = str(isi["judul"]).strip()[:200]
     if "pakai_monum" in isi:
         s["pakai_monum"] = isi["pakai_monum"] is True
     if isinstance(isi.get("daftar"), list):
         unik = {kunci(n): " ".join(str(n).split())[:120] for n in isi["daftar"] if len(kunci(n)) >= 4}
         s["daftar"] = list(unik.values())[:100]
     simpan_setelan(s)
-    if "pbc" in isi or "nip" in isi:
-        pejabat = muat(DATA / "pengaturan.json", {})
-        if "pbc" in isi:
-            pejabat["nama"] = s["pbc"]
-        pejabat["nip"] = s["nip"]
-        tulis(DATA / "pengaturan.json", pejabat)
     return s
 
 
@@ -413,7 +403,7 @@ def _isian(periode):
 
 
 def _pdf(periode, baris, s):
-    """Susunan yang sama dengan Excel, dipakai untuk pratinjau."""
+    """Susunan yang sama dengan Excel, dipakai untuk pratinjau dan unduhan PDF."""
     from xml.sax.saxutils import escape
 
     from reportlab.lib import colors
@@ -467,6 +457,13 @@ def _pdf(periode, baris, s):
 def lihat_dulu(periode: str):
     cek(periode)
     return pratinjau.halaman(_pdf(periode, _isian(periode), setelan()))
+
+
+@router.get("/{periode}/pdf")
+def unduh_pdf(periode: str):
+    cek(periode)
+    return unduhan(_pdf(periode, _isian(periode), setelan()), "application/pdf",
+                   f"Data Kawasan Berikat {periode[:4]} {BULAN[int(periode[5:]) - 1]}.pdf")
 
 
 @router.get("/{periode}/excel")

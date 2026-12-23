@@ -79,6 +79,7 @@ async function mulai(pilih) {
   if (!periode) $("#s_pt").hidden = true;
   $("#s_awal").hidden = !!periode;
   $("#w_periode").hidden = !periode;
+  $("#w_master").classList.toggle("polos", !!periode); // menonjol hanya saat belum ada master
   if (!periode) return;
   semua = await json(`/api/monum/perusahaan/${periode}`);
   $("#semua_pt").replaceChildren(...semua.map((p) => el("option", { value: p.nama })));
@@ -226,7 +227,7 @@ function gambarRingkas() {
       .map((v) => el("td", { className: "angka" }, String(v)))));
   $("#ringkas").replaceChildren(t);
   const n = data.jenis.reduce((a, j) => a + j.perlu, 0);
-  $("#x_lengkap").disabled = !data.template || !data.berkas.length || n > 0;
+  $("#x_lengkap").disabled = $("#x_umum").disabled = !data.template || !data.berkas.length || n > 0;
   $("#x_ujipetik").disabled = !data.berkas.length || n > 0;
 }
 
@@ -512,7 +513,7 @@ async function muatSemua() {
         ["Hapus permanen", () => hapusPermanen(r), "merah"]])),
       tombolAksi("lepas", "Lepas dari daftar", false, () => lepas(r))))));
 }
-const NAMA_UNDUH = { lengkap: "Laporan Monum (Word)", ujipetik: "Uji petik (Excel)", padanan: "Padanan (Excel)", konfirmasi: "Daftar konfirmasi (Excel)" };
+const NAMA_UNDUH = { lengkap: "Laporan Monum lengkap (Word)", umum: "Monitoring umum saja (Word)", ujipetik: "Uji petik (Excel)", padanan: "Padanan (Excel)", konfirmasi: "Daftar konfirmasi (Excel)" };
 function tombolAksi(ikon, judul, sembunyi, klik) {
   const t = el("button", { type: "button", className: "ikon-saja", title: judul, ariaLabel: judul });
   t.dataset.ikon = ikon;
@@ -537,10 +538,10 @@ addEventListener("scroll", () => { $("#menu").hidePopover(); $("#bantuan").hideP
 const BERTANDA = ["lengkap", "ujipetik"];
 const unduhPt = async (r, jenis) => (!BERTANDA.includes(jenis) || await petugas.siap()) && coba("Menyusun file…", async () => {
   await antre;
-  if (jenis === "lengkap" || jenis === "ujipetik") {
+  if (jenis !== "padanan" && jenis !== "konfirmasi") {
     if (r.tidak && !confirm(`${r.nama}: ada ${r.tidak} dokumen TIDAK SESUAI. Pastikan kesimpulan laporannya sudah sesuai. Lanjut unduh?`)) return;
-    if (r.hold && !confirm(`${r.nama}: masih ada ${r.hold} dokumen HOLD (tertulis Hold di laporan). Tetap unduh?`)) return;
-    if (jenis === "lengkap" && r.lama && !confirm(`${r.nama}: masih ada isian atau foto bulan lalu. Tetap unduh?`)) return;
+    if (jenis !== "umum" && r.hold && !confirm(`${r.nama}: masih ada ${r.hold} dokumen HOLD (tertulis Hold di laporan). Tetap unduh?`)) return;
+    if (jenis !== "ujipetik" && r.lama && !confirm(`${r.nama}: masih ada isian atau foto bulan lalu. Tetap unduh?`)) return;
   }
   await unduh(await api(`/api/monum/kerja/${periode}/${r.kunci}/ekspor/${jenis}`));
 });
@@ -748,18 +749,18 @@ $("#acak").onclick = () => confirm("Pilih sampel baru secara acak?") && coba("Me
   await api(`${basis()}/acak`, { method: "POST" });
   await muat();
 });
-for (const jenis of ["padanan", "konfirmasi", "lengkap", "ujipetik"])
+for (const jenis of ["padanan", "konfirmasi", "lengkap", "umum", "ujipetik"])
   $(`#x_${jenis}`).onclick = async () => (!BERTANDA.includes(jenis) || await petugas.siap()) && coba("Menyusun file…", async () => {
     await antre;
     const tidak = data.dok.filter((d) => d.keputusan?.hasil === "tidak");
-    if ((jenis === "lengkap" || jenis === "ujipetik") && tidak.length && !confirm(
+    if (["lengkap", "umum", "ujipetik"].includes(jenis) && tidak.length && !confirm(
       `Ada ${tidak.length} dokumen dengan hasil verifikasi TIDAK SESUAI:\n` +
       tidak.slice(0, 15).map((d) => `${d.jenis} ${d.nopen}`).join("\n") + (tidak.length > 15 ? "\n…" : "") +
       "\n\nSampel acak bisa saja tidak memuatnya. Pastikan poin 8 dan kesimpulan laporan sudah sesuai. Lanjut unduh?")) return;
     const tahan = data.dok.filter((d) => d.keputusan?.hasil === "hold").length;
     if ((jenis === "lengkap" || jenis === "ujipetik") && tahan && !confirm(
       `Masih ada ${tahan} dokumen HOLD. Di laporan tertulis "Hold", bukan sesuai atau tidak. Tetap unduh?`)) return;
-    if (jenis === "lengkap" && (masihSama().length || data.salinan.foto.length) && !confirm(
+    if ((jenis === "lengkap" || jenis === "umum") && (masihSama().length || data.salinan.foto.length) && !confirm(
       `Masih ada ${masihSama().length} isian dan ${data.salinan.foto.length} foto yang sama dengan bulan lalu. Tetap unduh?`)) return;
     await unduh(await api(`${basis()}/ekspor/${jenis}`));
   });
@@ -827,7 +828,7 @@ $("#matikan").onclick = () => confirm("Tutup aplikasi Persuratan?") && coba("Men
 });
 
 (async () => {
-  petugas.pasang();
+  petugas.pasang("monum");
   await coba("Memuat…", () => mulai());
 })().catch((e) => pesan(e.message, true));
 
@@ -841,7 +842,7 @@ function akSegar() {
 }
 $("#akurasi").onclick = () => coba("Memeriksa…", async () => {
   const d = await json(`/api/monum/akurasi/${periode}`);
-  $("#ak_ket").textContent = `Cluster ${d.cluster} (diubah di menu Data KB). Penanda tangan mengikuti data petugas.`;
+  $("#ak_ket").textContent = `Cluster ${d.cluster} (diubah di menu Data KB). Penanda tangan mengikuti pilihan di menu pojok kanan atas.`;
   $("#ak_daftar").replaceChildren(...d.baris.map((r) => el("label", { className: "pilihan" },
     el("input", { type: "checkbox", role: "switch", className: "togel", value: r.kunci, checked: !r.alasan, disabled: !!r.alasan, onchange: akSegar }),
     el("span", { className: r.alasan ? "redup" : "" }, r.alasan ? `${r.nama} (${r.alasan})` : r.nama))));
@@ -858,5 +859,6 @@ $("#ak_lihat").onclick = async () => await petugas.siap(["nama"]) && coba("Menyu
   const r = await json(`${dasar}/pratinjau?pt=${pilih}`);
   const ambil = (j) => () => coba("Menyusun file…", async () => unduh(await api(`${dasar}/${j}?pt=${pilih}`)));
   $("#ak").close();
-  tampilPratinjau("Akurasi IT-CEISA", r.halaman, [["Unduh Excel", ambil("excel")], ["Unduh PDF", ambil("pdf")]], "Sama dengan PDF yang diunduh.");
+  tampilPratinjau("Akurasi IT-CEISA", r.halaman, [["Unduh Excel", ambil("excel")], ["Unduh PDF", ambil("pdf")]], "Sama dengan PDF yang diunduh.",
+    async () => (await json(`${dasar}/pratinjau?pt=${pilih}`)).halaman);
 });

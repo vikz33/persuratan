@@ -129,9 +129,26 @@ def konteks(data, jenis, pejabat):
     return k, daftar
 
 
-def buat(data, jenis, pejabat, foto=()):
+# nama bagian untuk tanda merah yang isinya hanya simbol
+LABEL_MERAH = {"surat_ya": "cek surat permohonan", "dukung_ya": "cek dokumen pendukung", "ceisa_ya": "cek data CEISA",
+               "fisik_ya": "cek fisik barang", "ba_dalami": "kesimpulan berita acara",
+               "k_kembali": "kesimpulan", "k_terima": "kesimpulan", "k_dalami": "kesimpulan",
+               "jabatan": "jabatan penanda tangan", "nama_pejabat": "nama penanda tangan"}
+
+
+def _nama_merah(teks, kunci=""):
+    if M0 not in teks:
+        return []
+    if kunci in LABEL_MERAH:
+        return [LABEL_MERAH[kunci]]
+    return [x.strip("[]") for x in re.findall(f"{M0}(.*?){M1}", teks)]
+
+
+def buat(data, jenis, pejabat, foto=(), belum=None):
+    """Isi .docx. belum (list) diisi nama bagian yang tercetak merah."""
     d = Document(template())
     k, daftar = konteks(data, jenis, pejabat)
+    catat = lambda nama: belum is not None and belum.extend(x for x in nama if x not in belum)
     isi = lambda s: TOKEN.sub(lambda m: str(k.get(m.group(1), m.group(0))), s)
 
     # tabel perubahan data: satu baris per perubahan
@@ -146,7 +163,9 @@ def buat(data, jenis, pejabat, foto=()):
                 m = TOKEN.search(_teks(p))
                 if m:
                     kunci = m.group(1).removeprefix("ubah_")
-                    _runs(p, bersih(u.get(kunci)) or merah(f"[{kunci}]"), _rpr(p))
+                    nilai = bersih(u.get(kunci)) or merah(f"[{kunci}]")
+                    catat(_nama_merah(nilai) and [f"{kunci} perubahan data"])
+                    _runs(p, nilai, _rpr(p))
         tr.getparent().remove(tr)
 
     for p in list(d.element.body.iter(qn("w:p"))):
@@ -164,11 +183,14 @@ def buat(data, jenis, pejabat, foto=()):
             p.getparent().remove(p)
         elif kunci.startswith("@"):
             for item in daftar[kunci[1:]]:
+                catat(_nama_merah(item))
                 baru = copy.deepcopy(p)
                 p.addprevious(baru)
                 _runs(baru, item, rpr)
             p.getparent().remove(p)
         else:
+            for nama in TOKEN.findall(teks):
+                catat(_nama_merah(str(k.get(nama, "")), nama))
             _runs(p, isi(teks), rpr)
 
     hasil = io.BytesIO()
