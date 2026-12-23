@@ -9,9 +9,12 @@ utama() {
   echo "Mengunduh Persuratan..."
   curl -fsSL "https://codeload.github.com/$REPO/zip/refs/heads/main" -o "$tmp/a.zip"
   python3 -I -m zipfile -e "$tmp/a.zip" "$tmp"
+  local baru=""
+  [ -d "$tujuan/app" ] || baru=1
   mkdir -p "$tujuan"
   cp -r "$tmp/persuratan-main/." "$tujuan/"
   rm -rf "$tmp"
   bash "$tujuan/pasang.sh" </dev/tty
+  if [ -n "$baru" ]; then xdg-open "$tujuan" >/dev/null 2>&1 || true; fi
 }
 utama

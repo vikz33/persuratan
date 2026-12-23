@@ -33,6 +33,7 @@ echo PERINGATAN: Tesseract belum terpasang. Menu Monum tetap bisa dipakai, Pembe
 
 :selesai
 echo [3/3] Selesai. Dobel klik jalankan.bat
+if defined PERSURATAN_BUKA start "" explorer "%CD%"
 pause
 exit /b 0
 
@@ -42,6 +43,7 @@ winget install -e --id Python.Python.3.12 --accept-source-agreements --accept-pa
 echo.
 echo Setelah Python terpasang, tutup jendela ini lalu dobel klik pasang.bat sekali lagi.
 echo Kalau gagal, pasang Python dari python.org dan centang "Add python.exe to PATH".
+if defined PERSURATAN_BUKA start "" explorer "%CD%"
 pause
 exit /b 1
 

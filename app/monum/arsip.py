@@ -151,6 +151,50 @@ def bersihkan_sampah():
             shutil.rmtree(p, ignore_errors=True)
 
 
+# ---------- hapus permanen ----------
+def _buang_dari_zip(berkas, cocok):
+    sementara = berkas.with_suffix(".tmp")
+    with zipfile.ZipFile(berkas) as lama, zipfile.ZipFile(sementara, "w", zipfile.ZIP_DEFLATED) as baru:
+        for n in lama.namelist():
+            if not cocok(n):
+                baru.writestr(n, lama.read(n))
+    sementara.replace(berkas)
+
+
+@router.post("/bersihkan")
+def bersihkan(isi: dict = Body(...)):
+    """Hapus tanpa bisa dipulihkan. pt kosong = seluruh data Monum."""
+    pt = str(isi.get("pt", ""))
+    template, cadangan = isi.get("template") is True, isi.get("cadangan") is True
+    if pt and not re.fullmatch(r"[A-Z0-9]+", pt):
+        raise HTTPException(400, "Perusahaan tidak dikenali")
+    if not pt:
+        for d in ("kerja", "master", "sampah", *(["template"] if template else [])):
+            if (M / d).exists():
+                shutil.rmtree(M / d)
+        for f in ("diawasi", "gabung", "format", "satuan"):
+            (M / f"{f}.json").unlink(missing_ok=True)
+        if cadangan and OTOMATIS.exists():
+            shutil.rmtree(OTOMATIS)
+        return {}
+    # Nama lain yang digabung ke perusahaan ini punya salinan datanya sendiri.
+    kunci = {pt} | {k for k, v in muat(M / "gabung.json", {}).items() if v.get("ke") == pt}
+    for k in kunci:
+        for w in [*(M / "kerja").glob(f"*/{k}"), *SAMPAH.glob(f"*_*_{k}")]:
+            shutil.rmtree(w)
+        if template:
+            (M / "template" / f"{k}.docx").unlink(missing_ok=True)
+    awas = muat(M / "diawasi.json", [])
+    if awas:
+        tulis(M / "diawasi.json", [k for k in awas if k not in kunci])
+    if cadangan:
+        pola = "|".join(sorted(kunci))
+        buang_n = rf"monum/kerja/[^/]+/({pola})/.*" + (rf"|monum/template/({pola})\.docx" if template else "")
+        for z in OTOMATIS.glob("*.zip"):
+            _buang_dari_zip(z, lambda n: re.fullmatch(buang_n, n))
+    return {}
+
+
 # ---------- gabung nama perusahaan ----------
 @router.get("/gabung")
 def daftar_gabung():

@@ -8,6 +8,7 @@ New-Item -ItemType Directory $tmp | Out-Null
 Write-Host "Mengunduh Persuratan..."
 Invoke-WebRequest -UseBasicParsing "https://codeload.github.com/$repo/zip/refs/heads/main" -OutFile "$tmp\a.zip"
 Expand-Archive "$tmp\a.zip" $tmp
+if (-not (Test-Path (Join-Path $tujuan 'app'))) { $env:PERSURATAN_BUKA = '1' }  # pemasangan pertama
 New-Item -ItemType Directory $tujuan -Force | Out-Null
 Copy-Item "$tmp\persuratan-main\*" $tujuan -Recurse -Force
 Remove-Item $tmp -Recurse -Force
@@ -17,3 +18,4 @@ $pintasan.WorkingDirectory = $tujuan
 $pintasan.Save()
 Write-Host "Terpasang di $tujuan. Pintasan 'Persuratan' ada di Desktop."
 & cmd /c "`"$tujuan\pasang.bat`""
+Remove-Item Env:PERSURATAN_BUKA -ErrorAction SilentlyContinue

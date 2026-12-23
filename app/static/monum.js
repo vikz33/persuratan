@@ -96,6 +96,7 @@ function gambarPt() {
   }));
   $("#lepas").hidden = !diawasi.includes(pt);
   $("#hapus_data").hidden = !pt;
+  $("#hapus_permanen").hidden = !pt;
 }
 
 async function muat() {
@@ -571,6 +572,33 @@ $("#lepas").onclick = () => coba("Menyimpan…", async () => {
   gambarPt();
   await muat();
 });
+// Hapus permanen: satu PT (semua bulan) atau seluruh data Monum.
+let sasaran = "";
+function tanyaBersih(kunci, judul, ket) {
+  sasaran = kunci;
+  $("#h_judul").textContent = judul;
+  $("#h_ket").textContent = ket;
+  $("#h_cadangan").checked = true;
+  $("#h_template").checked = false;
+  $("#setel").close();
+  $("#bersih").showModal();
+}
+$("#hapus_permanen").onclick = () => {
+  const nama = semua.find((x) => x.kunci === pt)?.nama || pt;
+  tanyaBersih(pt, `Hapus permanen ${nama}?`, "File IT, status verifikasi, isian, dan foto perusahaan ini di SEMUA bulan dihapus, termasuk yang ada di tempat sampah.");
+};
+$("#hapus_semua").onclick = () => tanyaBersih("", "Hapus semua data Monum?", "Seluruh data semua perusahaan di semua bulan dihapus: file master, file IT, verifikasi, foto, daftar diawasi, dan format tersimpan.");
+$("#h_batal").onclick = () => $("#bersih").close();
+$("#h_ya").onclick = () => {
+  const isi = { pt: sasaran, cadangan: $("#h_cadangan").checked, template: $("#h_template").checked };
+  $("#bersih").close();
+  coba("Menghapus…", async () => {
+    await antre;
+    await api("/api/monum/bersihkan", { method: "POST", json: isi });
+    location.reload();
+  });
+};
+
 $("#hapus_data").onclick = () => {
   const nama = semua.find((x) => x.kunci === pt)?.nama || pt;
   if (!confirm(`Hapus data ${nama} untuk ${namaBulan(periode)}?\n\nFile IT, status verifikasi, isian, dan foto bulan ini dipindahkan ke tempat sampah (bisa dipulihkan selama 30 hari). Template Word tetap tersimpan.`)) return;

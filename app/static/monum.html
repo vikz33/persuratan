@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Monum - Persuratan</title><link rel="stylesheet" href="gaya.css?v=14"><script src="tema.js"></script>
+<title>Monum - Persuratan</title><link rel="stylesheet" href="gaya.css?v=16"><script src="tema.js"></script>
 </head>
 <body>
 <header>
@@ -24,7 +24,7 @@
     <div class="deret" style="margin-top:12px">
       <input id="cari" list="semua_pt" placeholder="Tambah perusahaan: ketik nama" style="min-width:min(340px,100%)">
       <datalist id="semua_pt"></datalist>
-      <button id="tambah" data-ikon="tambah" class="polos">Tambah</button><button id="lepas" class="polos" hidden>Lepas dari daftar</button><button id="hapus_data" data-ikon="sampah" class="polos" hidden>Hapus data bulan ini</button>
+      <button id="tambah" data-ikon="tambah" class="polos">Tambah</button><button id="lepas" class="polos" hidden>Lepas dari daftar</button><button id="hapus_data" data-ikon="sampah" class="polos" hidden>Hapus data bulan ini</button><button id="hapus_permanen" data-ikon="sampah" class="bahaya" hidden>Hapus permanen PT ini</button>
     </div>
   </section>
   <section class="panel" id="s_semua" hidden>
@@ -73,6 +73,7 @@
           <button id="ai_satuan" data-ikon="bintang" class="polos">Kenali satuan</button>
           <button id="ai_ringkas" data-ikon="bintang" class="polos">Ringkasan temuan</button>
           <button id="ai_pesan" data-ikon="bintang" class="polos">Draf pesan ke PT</button>
+        </div>
         <div class="deret aksi">
           <input type="search" id="nomor" placeholder="Cari nomor pendaftaran" aria-label="Cari nomor pendaftaran">
           <select id="saring" aria-label="Saring"></select>
@@ -171,6 +172,8 @@
         <p class="redup">Data yang dihapus disimpan 30 hari.</p>
         <ul class="daftar" id="l_sampah"></ul>
         <button type="button" id="kosongkan" data-ikon="sampah" class="polos">Kosongkan tempat sampah</button>
+        <div class="butir" style="margin-top:18px"><div><strong>Hapus semua data Monum</strong><span class="redup">Semua perusahaan dan semua bulan, termasuk file master.</span></div>
+          <button type="button" id="hapus_semua" data-ikon="sampah" class="bahaya">Hapus semua</button></div>
       </section>
       <section data-panel="gabung">
         <h3>Gabung nama perusahaan</h3>
@@ -193,6 +196,14 @@
       </section>
     </div>
   </div>
+</dialog>
+<dialog id="bersih" class="kecil">
+  <h2 id="h_judul"></h2>
+  <p id="h_ket"></p>
+  <label class="pilihan"><input type="checkbox" role="switch" class="togel" id="h_cadangan" checked> Hapus juga dari cadangan otomatis</label>
+  <label class="pilihan"><input type="checkbox" role="switch" class="togel" id="h_template"> Hapus juga template Word</label>
+  <p class="redup">Tidak bisa dikembalikan lewat tempat sampah. File cadangan yang pernah kamu unduh sendiri tidak ikut terhapus.</p>
+  <div class="kaki-dialog"><button type="button" id="h_batal" class="polos">Batal</button><button type="button" id="h_ya" class="bahaya">Hapus permanen</button></div>
 </dialog>
 <dialog id="draf" class="kecil">
   <h2 id="d_judul"></h2>
@@ -223,6 +234,6 @@
 </dialog>
 <div id="sibuk" role="status" hidden><div><i></i><span></span></div></div>
 <div id="pesan" role="alert" hidden title="Klik untuk menutup"></div>
-<script src="monum.js?v=14"></script>
+<script src="monum.js?v=16"></script>
 </body>
 </html>
