@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Monum - Persuratan</title><link rel="stylesheet" href="gaya.css?v=16"><script src="tema.js"></script>
+<title>Monum - Persuratan</title><link rel="stylesheet" href="gaya.css?v=20"><script src="tema.js"></script>
 </head>
 <body>
 <header>
@@ -19,24 +19,30 @@
       <span class="redup">Klik atau tarik file .xlsx ke sini</span></label>
   </section>
   <section class="panel" id="s_pt" hidden>
-    <h2>Perusahaan yang diawasi</h2>
-    <div class="deret" id="diawasi"></div>
-    <div class="deret" style="margin-top:12px">
-      <input id="cari" list="semua_pt" placeholder="Tambah perusahaan: ketik nama" style="min-width:min(340px,100%)">
+    <div class="kepala-daftar">
+      <h2>Perusahaan diawasi</h2>
+      <input id="cari" list="semua_pt" placeholder="Tambah perusahaan: ketik nama" autocomplete="off">
       <datalist id="semua_pt"></datalist>
-      <button id="tambah" data-ikon="tambah" class="polos">Tambah</button><button id="lepas" class="polos" hidden>Lepas dari daftar</button><button id="hapus_data" data-ikon="sampah" class="polos" hidden>Hapus data bulan ini</button><button id="hapus_permanen" data-ikon="sampah" class="bahaya" hidden>Hapus permanen PT ini</button>
+      <button id="tambah" data-ikon="tambah" class="polos">Tambah</button>
     </div>
-  </section>
-  <section class="panel" id="s_semua" hidden>
-    <h2>Semua perusahaan</h2>
-    <div class="gulir"><table><thead><tr><th>Perusahaan</th><th>File IT</th><th class="angka">Dokumen</th>
-      <th>Verifikasi</th><th>Monitoring umum</th></tr></thead><tbody id="semua_isi"></tbody></table></div>
+    <p class="redup" id="daftar_kosong">Belum ada perusahaan. Ketik nama di kotak atas lalu klik Tambah.</p>
+    <div id="s_semua" hidden>
+      <div class="gulir"><table><thead><tr><th>Perusahaan</th><th>File IT</th><th class="angka">Dokumen</th>
+        <th>Verifikasi</th><th>Monitoring umum</th><th class="aksi-pt">Aksi <button type="button" id="tanya" class="tanya" title="Arti simbol" aria-label="Arti simbol">?</button></th></tr></thead><tbody id="semua_isi"></tbody></table></div>
+    </div>
     <div class="deret aksi">
-      <button data-semua="lengkap">Unduh semua Monum (zip)</button>
-      <button data-semua="konfirmasi" class="polos">Semua daftar konfirmasi (zip)</button>
-      <button data-semua="padanan" class="polos">Semua padanan (zip)</button>
+      <span class="deret" id="zip" hidden>
+        <button data-semua="lengkap">Unduh semua Monum (zip)</button>
+        <button data-semua="konfirmasi" class="polos">Semua daftar konfirmasi (zip)</button>
+        <button data-semua="padanan" class="polos">Semua padanan (zip)</button>
+      </span>
+      <button type="button" id="hapus_semua_bawah" data-ikon="sampah" class="polos">Hapus semua data permanen</button>
     </div>
   </section>
+  <div id="bilah_pt" class="deret" hidden>
+    <button type="button" id="ke_daftar" data-ikon="kiri" class="polos">Daftar perusahaan</button>
+    <select id="pilih_pt" aria-label="Perusahaan"></select>
+  </div>
   <div id="kerja" hidden>
     <nav class="tab" role="tablist">
       <button role="tab" data-tab="it">1. File IT<small></small></button>
@@ -172,8 +178,6 @@
         <p class="redup">Data yang dihapus disimpan 30 hari.</p>
         <ul class="daftar" id="l_sampah"></ul>
         <button type="button" id="kosongkan" data-ikon="sampah" class="polos">Kosongkan tempat sampah</button>
-        <div class="butir" style="margin-top:18px"><div><strong>Hapus semua data Monum</strong><span class="redup">Semua perusahaan dan semua bulan, termasuk file master.</span></div>
-          <button type="button" id="hapus_semua" data-ikon="sampah" class="bahaya">Hapus semua</button></div>
       </section>
       <section data-panel="gabung">
         <h3>Gabung nama perusahaan</h3>
@@ -205,6 +209,17 @@
   <p class="redup">Tidak bisa dikembalikan lewat tempat sampah. File cadangan yang pernah kamu unduh sendiri tidak ikut terhapus.</p>
   <div class="kaki-dialog"><button type="button" id="h_batal" class="polos">Batal</button><button type="button" id="h_ya" class="bahaya">Hapus permanen</button></div>
 </dialog>
+<div id="menu" class="menu-aksi" popover></div>
+<div id="bantuan" class="bantuan" popover>
+  <strong>Arti simbol</strong>
+  <dl>
+    <dt><i data-ikon="unduh"></i>Unduh</dt><dd>Unduh file perusahaan ini. Hanya muncul kalau sudah ada yang siap.</dd>
+    <dt><i data-ikon="sampah"></i>Hapus</dt><dd>Data bulan ini: masuk tempat sampah, bisa dipulihkan 30 hari. Permanen: semua bulan hilang.</dd>
+    <dt><i data-ikon="lepas"></i>Lepas</dt><dd>Keluar dari daftar, data tetap disimpan.</dd>
+    <dt><span class="tag kuning">hold</span></dt><dd>Ditahan dulu, tidak menghalangi unduhan.</dd>
+    <dt><span class="tag">belum</span></dt><dd>Jumlah dokumen yang belum diverifikasi.</dd>
+  </dl>
+</div>
 <dialog id="draf" class="kecil">
   <h2 id="d_judul"></h2>
   <p class="redup">Draf dari AI. Periksa dan edit sebelum dipakai.</p>
@@ -234,6 +249,6 @@
 </dialog>
 <div id="sibuk" role="status" hidden><div><i></i><span></span></div></div>
 <div id="pesan" role="alert" hidden title="Klik untuk menutup"></div>
-<script src="monum.js?v=16"></script>
+<script src="monum.js?v=20"></script>
 </body>
 </html>

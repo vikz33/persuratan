@@ -464,18 +464,69 @@ def _ganti(p, pola, baru):
     return ditulis
 
 
+# Keterangan foto memakai pakem formulir: isi kolom kriteria (tabel) atau judul lampiran,
+# bukan teks terdekat sebelum gambar (sering meleset satu).
+PAKEM_BARIS = (
+    ("tanda nama", "Foto lokasi", "Papan nama perusahaan"),
+    ("tersedia ruang hanggar", "Foto lokasi", "Ruang hanggar"),
+    ("diakses langsung", "Foto lokasi", "Akses jalan ke lokasi"),
+    ("batas-batas", "Foto lokasi", "Batas-batas lokasi"),
+    ("tidak berhubungan", "Foto lokasi", "Tidak berhubungan dengan bangunan lain"),
+    ("mencakup pencatatan", "IT Inventory", "Tangkapan layar pencatatan"),
+    ("pengeluaran barang yang dapat diunduh", "IT Inventory", "Tangkapan layar pencatatan"),
+    ("direkam", "CCTV", "Hasil rekaman CCTV"),
+    ("cctv dapat diakses", "CCTV", "CCTV diakses online"),
+)
+PAKEM_LAMPIRAN = (
+    (r"playback", "CCTV: Playback"),
+    (r"live\s*view", "CCTV: Live View"),
+    (r"pkpu|pailit", "Cek perkara PKPU/kepailitan (SIPP)"),
+    (r"it\s*inventory", "IT Inventory"),
+)
+
+
+def _semua_teks(e):
+    return "".join(t.text or "" for t in e.iter(qn("w:t"))).strip().lower()
+
+
+def _kenali(blip, semua, i):
+    baris = next((a for a in blip.iterancestors() if a.tag == qn("w:tr")), None)
+    if baris is not None:
+        sel = [_semua_teks(c) for c in baris.findall(qn("w:tc"))]
+        kriteria = " ".join(sel[:2])
+        for kunci, grup, label in PAKEM_BARIS:
+            if kunci in kriteria:
+                return grup, label
+    else:
+        for q in reversed(semua[max(0, i - 12):i + 1]):
+            t = _semua_teks(q)
+            for pola, label in PAKEM_LAMPIRAN:
+                if re.search(pola, t):
+                    return "Lampiran", label
+    return "Lainnya", "Foto lain (cek di Word)"
+
+
 def gambar_template(isi: bytes):
-    """Daftar gambar berurutan beserta teks terdekat sebelumnya sebagai penanda."""
+    """Daftar gambar berurutan beserta kelompok dan keterangannya."""
     doc = Document(io.BytesIO(isi))
-    hasil, terakhir = [], ""
-    for p in _paragraf(doc):
+    hasil, semua = [], _paragraf(doc)
+    for i, p in enumerate(semua):
         for b in p.iter(qn("a:blip")):
             rid = b.get(qn("r:embed"))
             if rid:
-                hasil.append({"label": terakhir[:80] or "Gambar", "rid": rid})
-        t = _teks(p)[0].strip()
-        if t:
-            terakhir = t
+                grup, label = _kenali(b, semua, i)
+                hasil.append({"grup": grup, "label": label, "rid": rid})
+    kembar = {}
+    for g in hasil:
+        if not g["label"].startswith(("Cek perkara", "Foto lain")):
+            kembar.setdefault((g["grup"], g["label"]), []).append(g)
+    for (_, label), daftar in kembar.items():
+        if label == "Ruang hanggar":
+            for n, g in enumerate(daftar):
+                g["label"] += (": tampak luar", ": tampak dalam")[n] if n < 2 else f" ({n + 1})"
+        elif len(daftar) > 1:
+            for n, g in enumerate(daftar, 1):
+                g["label"] += f" ({n})"
     return hasil
 
 

@@ -237,3 +237,27 @@ input.togel:checked::before{transform:translateX(16px)}
 .catatan-ai{margin-top:3px;font-size:11px;color:#8b5cf6}
 .catatan-konversi{margin-top:3px;font-size:11px;color:var(--kuning)}
 .pilihan{display:flex;align-items:center;gap:10px;margin:10px 0;cursor:pointer}
+[data-ikon=lepas]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M8 12h8'/%3E%3C/svg%3E")}
+.kepala-daftar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.kepala-daftar h2{margin:0 auto 0 0}
+.kepala-daftar input{width:min(300px,100%)}
+#bilah_pt{margin-bottom:14px}#bilah_pt[hidden]{display:none}
+tr.bisa-buka{cursor:pointer}tr.bisa-buka:hover td{background:var(--muka2)}
+button.nama-pt{background:none;border:0;padding:0;color:var(--teks);font-weight:600;text-align:left}
+th.aksi-pt,td.aksi-pt{text-align:right;white-space:nowrap;width:1%}
+td.aksi-pt{cursor:default}td.aksi-pt button{margin-left:6px}
+.menu-aksi{position:fixed;inset:auto;margin:0;padding:6px;border:1px solid var(--garis);border-radius:10px;background:var(--muka);color:var(--teks);box-shadow:0 10px 30px #0004;min-width:210px}
+.menu-aksi:popover-open{display:flex;flex-direction:column;gap:2px}
+.menu-aksi button{justify-content:flex-start;background:none;border:0;color:var(--teks);text-align:left}
+.menu-aksi button:hover{background:var(--muka2)}
+.menu-aksi button.merah{color:#d03a34}
+#hapus_semua_bawah{margin-left:auto;color:#d03a34;border-color:#d03a3466}
+#zip[hidden]{display:none}
+button.tanya{width:20px;height:20px;padding:0;margin-left:4px;border-radius:50%;border:1px solid var(--garis2);background:none;color:var(--redup);font-size:12px;font-weight:700}
+.bantuan{position:fixed;inset:auto;margin:0;padding:14px 16px;width:min(340px,92vw);border:1px solid var(--garis);border-radius:12px;background:var(--muka);color:var(--teks);box-shadow:0 10px 30px #0004;font-size:13px}
+.bantuan dl{display:grid;grid-template-columns:auto 1fr;gap:10px 12px;margin:10px 0 0;align-items:start}
+.bantuan dt{display:flex;align-items:center;gap:6px;font-weight:600}
+.bantuan dd{margin:0;color:var(--redup)}
+.bantuan i[data-ikon]{display:inline-flex}
+.foto h3{grid-column:1/-1;margin:8px 0 0;font-size:14px}
+.link-sipp{display:block;margin:0 0 8px;font-size:12px;color:var(--utama)}

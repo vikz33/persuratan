@@ -251,7 +251,7 @@ def lihat(periode: str, pt: str):
     hasil = {"berkas": [], "template": templat.exists(), "isian": muat(w / "isian.json", {}), "jenis": [], "dok": [],
              "foto": sorted(int(p.stem) for p in (w / "foto").glob("*.img")),
              "salinan": muat(w / "salin.json", {"isian": {}, "foto": []}), "lalu": bulan_lalu(periode, pt),
-             "gambar": [g["label"] for g in ekspor.gambar_template(templat.read_bytes())] if templat.exists() else []}
+             "gambar": [{"grup": g["grup"], "label": g["label"]} for g in ekspor.gambar_template(templat.read_bytes())] if templat.exists() else []}
     if not muat(w / "it.json", {}).get("berkas"):
         return hasil
     _, dok, ringkas, keputusan, data = hitung(periode, pt)
@@ -525,7 +525,8 @@ def ringkasan(periode: str):
         w = kerja(periode, pt)
         r = {"kunci": pt, "nama": daftar.get(pt, {}).get("nama", pt), "ada": pt in daftar, "file": 0,
              "dok": 0, "belum": 0, "tidak": 0, "hold": 0, "template": (M / "template" / f"{pt}.docx").exists(),
-             "terisi": bool(muat(w / "isian.json", {}).get("pelaksanaan"))}
+             "terisi": bool(muat(w / "isian.json", {}).get("pelaksanaan")),
+             "tersimpan": w.is_dir(), "unduh": []}
         salin, isian = muat(w / "salin.json", {"isian": {}, "foto": []}), muat(w / "isian.json", {})
         r["lama"] = len(salin["foto"]) + sum(isian.get(k) == v for k, v in salin["isian"].items())
         r["file"] = len(muat(w / "it.json", {}).get("berkas", {}))
@@ -535,6 +536,11 @@ def ringkasan(periode: str):
             r["belum"] = sum(len(x["wajib"]) for x in ringkas)
             r["hold"] = sum(keputusan.get(d["kunci"], {}).get("hasil") == "hold" for d in dok)
             r["tidak"] = sum(keputusan.get(d["kunci"], {}).get("hasil") == "tidak" for d in dok)
+            if not r["belum"]:
+                r["unduh"] += (["lengkap"] if r["template"] else []) + ["ujipetik"]
+            r["unduh"].append("padanan")
+            if any(d["masalah"] and keputusan.get(d["kunci"], {}).get("hasil") in (None, "konfirmasi", "hold") for d in dok):
+                r["unduh"].append("konfirmasi")
         hasil.append(r)
     return hasil
 
